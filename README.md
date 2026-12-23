@@ -46,11 +46,11 @@ Die Siri-Stimme ist für Webseiten nicht verfügbar; die Stimme wählst du im Pr
 
 Profil → Aussehen: **Blau** (normal), **Dunkel**, **Weiß**. Das Icon auf dem iPhone-Home-Bildschirm ändert sich nicht von selbst; das 2027-Icon bekommt, wer die Seite ab 2027 neu hinzufügt. Achtung: Wer die App vom Home-Bildschirm löscht, verliert im Gerätemodus seine Daten.
 
-## Widget
+## Widgets
 
-iOS erlaubt Webseiten keine eigenen Widgets. Deshalb: kostenlose App **Scriptable** laden, in Happen unter
-**Profil → Widget einrichten** den Code kopieren, in Scriptable als neues Skript "Happen" einfügen und ein
-Scriptable-Widget auf den Home-Bildschirm legen. Braucht Schritt 2.
+Profil → **Widgets und eigenes Design**: Kalorienuhr, Heute gegessen, Essenstipp, KI sprechen; Stile Blau, Dunkel, Weiß, Weihnachten, 2027 oder eigene Farben.
+Dafür die kostenlose App **Scriptable**, den Code kopieren und als Skript `Happen` einfügen. Mit Online-Konto aktualisieren sich die Widgets selbst, im Gerätemodus über den Knopf "Zahlen ans Widget senden".
+Nach Änderungen an der Function `widget` diese neu einspielen.
 
 ## Sicherheit
 

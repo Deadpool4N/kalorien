@@ -262,3 +262,10 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 [data-theme="white"] .snowcap { fill: #dfeaff; }
 [data-theme="white"] .tabbar, [data-theme="white"] .seg > i, [data-theme="white"] .tab-pill { box-shadow: 0 6px 18px -8px rgba(17,21,34,.3); }
 .chips.themes button { flex: 1; }
+
+/* Widget-Werkstatt */
+.widget-preview { width: 200px; height: 200px; align-self: center; border-radius: 44px; box-shadow: 0 20px 34px -18px rgba(5,10,40,.7); }
+.designer { display: flex; flex-direction: column; gap: 10px; }
+.swatches { display: flex; justify-content: space-between; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
+.swatch input[type="color"] { width: 54px; height: 54px; min-height: 0; padding: 3px; border-radius: 18px; border: 1px solid var(--edge); background: var(--field); }

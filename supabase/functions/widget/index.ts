@@ -17,8 +17,8 @@ Deno.serve(async (req) => {
   if (!row) return Response.json({ error: "unbekannt" }, { status: 401 });
   const [{ data: profile }, { data: entries }] = await Promise.all([
     admin.from("profiles").select("goal").eq("id", row.user_id).single(),
-    admin.from("entries").select("kcal").eq("user_id", row.user_id).eq("day", day),
+    admin.from("entries").select("title, kcal").eq("user_id", row.user_id).eq("day", day),
   ]);
   const eaten = (entries ?? []).reduce((a, e) => a + e.kcal, 0);
-  return Response.json({ goal: profile?.goal ?? 2000, eaten }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ goal: profile?.goal ?? 2000, eaten, meals: (entries ?? []).slice(-8) }, { headers: { "cache-control": "no-store" } });
 });

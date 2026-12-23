@@ -3,6 +3,7 @@ import { icon, logo } from "./icons.js";
 import { store, CLOUD, INVITE, FUNCTIONS_URL, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
 import { parseFood } from "./foods.js";
 import { startFx, celebrate, setPreview, getPreview, setTheme, getTheme, newIcon } from "./fx.js";
+import { widgetStudio } from "./widgets.js";
 import { openAssistant } from "./assistant.js";
 import { canSpeak, germanVoices, chosenVoice, chooseVoice, speak } from "./voice.js";
 
@@ -301,7 +302,7 @@ function profileView() {
       row("qr", "QR-Code zur Webseite", qrSheet),
       CLOUD ? null : row("spark", store.aiReady() ? "KI ist an" : "KI einschalten", aiSheet),
       canSpeak ? row("speaker", "Stimme wählen", voiceSheet) : null,
-      row("widget", "Widget einrichten", widgetSheet),
+      row("widget", "Widgets und eigenes Design", guard(async () => { day = key(new Date()); await load(); widgetSheet(); })),
       row("lock", "Abmelden", guard(logout)),
       row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
     h("div", { class: "glass block" }, h("h3", { text: "Jahreszeit ansehen" }), chips,
@@ -425,26 +426,9 @@ function voiceSheet() {
 }
 
 function widgetSheet() {
-  sheet("Widget", (body) => {
-    body.append(h("p", { text: "iPhone erlaubt Webseiten keine eigenen Widgets. Mit der kostenlosen App Scriptable geht es trotzdem: Sie zeigt deine übrigen Kalorien auf dem Home-Bildschirm." }));
-    if (!CLOUD) return body.append(h("p", { class: "fine", text: "Dafür braucht es die Online-Konten. Die Anleitung steht in der README, Schritt 2." }));
-    body.append(
-      h("ol", { class: "steps" },
-        h("li", { text: "Lade „Scriptable“ aus dem App Store." }),
-        h("li", { text: "Tippe unten auf „Code kopieren“." }),
-        h("li", { text: "In Scriptable: Plus, einfügen, oben „Happen“ als Namen eingeben." }),
-        h("li", { text: "Home-Bildschirm lange drücken, Widget „Scriptable“ hinzufügen, als Skript „Happen“ wählen." })),
-      h("button", { type: "button", class: "primary", text: "Code kopieren", onclick: guard(async () => {
-        // Safari erlaubt Kopieren nur direkt nach dem Antippen, deshalb bekommt es ein Versprechen.
-        const text = (async () => {
-          const [token, tpl] = await Promise.all([store.widgetToken(), fetch("widget/happen-widget.js").then((r) => r.text())]);
-          return tpl.replace("__URL__", `${FUNCTIONS_URL}/widget`).replace("__TOKEN__", token).replace("__APP__", location.href.split(/[?#]/)[0]);
-        })();
-        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
-        toast("Code kopiert. Teile ihn mit niemandem.");
-      }) }),
-      h("p", { class: "fine", text: "Jedes neue Kopieren macht den alten Widget-Code ungültig. Der Code kann nur deine Tageszahlen lesen." }));
-  });
+  const todays = week.filter((e) => e.day === key(new Date()));
+  widgetStudio({ day: key(new Date()), goal, eaten: sum(todays), meals: todays.map((e) => ({ title: e.title.slice(0, 40), kcal: e.kcal })) },
+    { cloud: CLOUD, url: `${FUNCTIONS_URL}/widget`, token: () => store.widgetToken() });
 }
 
 /* ---------- Essen eintragen ---------- */

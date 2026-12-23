@@ -1,6 +1,7 @@
 // Datenspeicher. Zwei Betriebsarten:
 //  cloud = Supabase (echte Konten, Row Level Security)
 //  local = nur dieses Gerät, mit AES-GCM verschlüsselt (Schlüssel aus dem Passwort)
+import { askGemini, estimateGemini } from "./ai.js";
 const CFG = window.HAPPEN_CONFIG || {};
 export const CLOUD = Boolean(CFG.SUPABASE_URL && CFG.SUPABASE_PUBLISHABLE_KEY);
 export const INVITE = CLOUD && CFG.INVITE_REQUIRED === true;
@@ -105,7 +106,10 @@ function localStore() {
     async restore(e) { data.entries.push(e); await save(); },
     async purge() {},
     async photoUrl(e) { return e.photo ? e.photo.dataUrl : null; },
-    async analyze() { return null; },
+    aiReady: () => Boolean(data?.aiKey),
+    async setAiKey(k) { data.aiKey = k; await save(); },
+    async analyze(input) { return data.aiKey ? estimateGemini(data.aiKey, input) : null; },
+    async ask(question, context) { return askGemini(data.aiKey, question, context); },
     async widgetToken() { throw new Error("Das Widget braucht die Online-Konten (README, Schritt 2)."); },
   };
 }
@@ -177,7 +181,9 @@ function cloudStore() {
       urls.set(e.photoPath, { url: data.signedUrl, until: Date.now() + 3000000 });
       return data.signedUrl;
     },
+    aiReady: () => true,
     async analyze(input) { return fn("analyze", input); },
+    async ask(question, context) { return (await fn("analyze", { question, context })).answer; },
     async widgetToken() {
       const token = randomHex(32);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));

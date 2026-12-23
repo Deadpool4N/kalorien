@@ -67,6 +67,7 @@ function authView() {
   root.replaceChildren(
     h("div", { class: "auth-hero" }, logo(), h("h1", { text: "Happen" }), h("p", { text: "Sag, was auf dem Teller liegt. Happen zählt mit." })),
     h("div", { class: "glass auth-card" }, seg, form),
+    h("button", { type: "button", class: "secondary", text: "QR-Code anzeigen", onclick: qrSheet }),
     CLOUD ? null : h("p", { class: "fine center", text: "Gerätemodus: Dein Konto und deine Daten bleiben verschlüsselt auf diesem Gerät." }),
   );
   [...root.children].forEach((c, i) => pop(c, i * 90));
@@ -279,6 +280,7 @@ function profileView() {
     h("div", { class: "glass menu-list" },
       row("share", "Zum Home-Bildschirm hinzufügen", installSheet),
       row("qr", "QR-Code zur Webseite", qrSheet),
+      CLOUD ? null : row("spark", store.aiReady() ? "KI ist an" : "KI einschalten", aiSheet),
       row("widget", "Widget einrichten", widgetSheet),
       row("lock", "Abmelden", guard(logout)),
       row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
@@ -350,6 +352,26 @@ function qrSheet() {
   });
 }
 
+function aiSheet() {
+  sheet("KI", (body, close) => {
+    const input = h("input", { type: "password", autocomplete: "off", spellcheck: "false", maxlength: "200", placeholder: "Gemini-Schlüssel einfügen", "aria-label": "Gemini-API-Schlüssel" });
+    const done = (msg) => { close(); render(); toast(msg); };
+    body.append(
+      h("p", { text: "Mit einem eigenen Gemini-Schlüssel beantwortet der Assistent Fragen und erkennt Essen auf Fotos." }),
+      h("ol", { class: "steps" },
+        h("li", {}, h("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer", text: "aistudio.google.com/apikey" }), " öffnen und einen Schlüssel erstellen."),
+        h("li", { text: "Hier einfügen und speichern. Zeig ihn niemandem." })),
+      input,
+      h("button", { type: "button", class: "primary", text: "Speichern", onclick: guard(async () => {
+        const k = input.value.trim();
+        if (!/^[\w.-]{20,200}$/.test(k)) return toast("Das sieht nicht nach einem Schlüssel aus.");
+        await store.setAiKey(k); done("KI ist an");
+      }) }),
+      store.aiReady() ? h("button", { type: "button", class: "secondary danger", text: "Schlüssel entfernen", onclick: guard(async () => { await store.setAiKey(""); done("KI ist aus"); }) }) : "",
+      h("p", { class: "fine", text: "Der Schlüssel bleibt verschlüsselt auf diesem Gerät. Fragen, Texte, Fotos und deine Tageswerte gehen an Google und dürfen in der Gratis-Stufe zur Verbesserung genutzt werden. Laut Google ist die Gemini-API ab 18 Jahren." }));
+  });
+}
+
 function widgetSheet() {
   sheet("Widget", (body) => {
     body.append(h("p", { text: "iPhone erlaubt Webseiten keine eigenen Widgets. Mit der kostenlosen App Scriptable geht es trotzdem: Sie zeigt deine übrigen Kalorien auf dem Home-Bildschirm." }));
@@ -417,7 +439,7 @@ function addSheet(mode = "text", prefill = "", auto = false) {
       submit.disabled = true; submit.textContent = "Rechne"; submit.classList.add("busy");
       try {
         let res = null, notice = "";
-        if (CLOUD) {
+        if (store.aiReady()) {
           try {
             res = await store.analyze({ text: t, url: current === "tiktok" ? u : "", image: current === "photo" && photo ? photo.dataUrl.split(",")[1] : "" });
           } catch (err) { notice = err.message; }
@@ -426,7 +448,7 @@ function addSheet(mode = "text", prefill = "", auto = false) {
           const p = parseFood(t);
           res = { title: "", items: p.items, servings: 1 };
           if (p.unknown.length) notice += ` Nicht erkannt: ${p.unknown.join(", ")}.`;
-          if (!CLOUD && current !== "text" && !p.items.length) notice += " Foto und TikTok erkennt erst die KI (README, Schritt 2). Schreib die Zutaten ins Feld oder trag die Kalorien selbst ein.";
+          if (!store.aiReady() && current !== "text" && !p.items.length) notice += " Fotos erkennt erst die KI (Profil, KI einschalten). Schreib die Zutaten ins Feld oder trag die Kalorien selbst ein.";
         }
         review(res, notice.trim(), current === "tiktok" && u);
       } finally { submit.disabled = false; submit.textContent = "Kalorien berechnen"; submit.classList.remove("busy"); }
@@ -495,7 +517,10 @@ function addSheet(mode = "text", prefill = "", auto = false) {
 }
 
 const assistantContext = {
-  cloud: CLOUD, icon,
+  icon,
+  aiReady: () => store.aiReady(),
+  ask: (q, c) => store.ask(q, c),
+  yesterday: () => { const d = shift(key(new Date()), -1); return store.list(d, d); },
   today: () => ({ goal, total: sum(entries), entries }),
   setGoal: async (v) => { const g = await saveGoal(v); render(); return g; },
   removeLast: async () => { const e = entries.at(-1); if (e) await removeEntry(e); return e; },

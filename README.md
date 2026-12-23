@@ -31,6 +31,11 @@ Niemals den **Secret key**, den `service_role`-Key oder den Gemini-Schlüssel in
 
 Konten aus dem Gerätemodus werden nicht übernommen; lege online ein neues an.
 
+## KI ohne Supabase
+
+Unter **Profil → KI einschalten** einen eigenen Gemini-Schlüssel einfügen. Dann beantwortet der Assistent Fragen und erkennt Essen auf Fotos. TikTok-Links liest nur der Online-Modus.
+Hast du die Function `analyze` schon angelegt, spiele die neue Version ein.
+
 ## Widget
 
 iOS erlaubt Webseiten keine eigenen Widgets. Deshalb: kostenlose App **Scriptable** laden, in Happen unter

@@ -194,6 +194,8 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 .assist-hint { font-size: 13px; color: var(--soft); }
 .assist-form { display: flex; gap: 8px; align-items: center; } .assist-form input { min-width: 0; }
 .go { background: var(--mango); color: #2b1600; }
+.assist-mute { position: absolute; left: 14px; top: 14px; }
+.steps a { color: inherit; font-weight: 700; }
 .assist-x { position: absolute; right: 16px; top: max(16px, env(safe-area-inset-top)); z-index: 2; background: var(--solid); }
 .listening .orb.big { scale: 1.18; } .listening .orb.big i { animation-duration: 1.3s; } .listening .mic { background: #e8456b; color: #fff; }
 .glow { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .5s; padding: 6px; background: conic-gradient(from var(--a, 0deg), #ffb02e, #e8456b, #7b61ff, #27c6c0, #ffb02e); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; filter: blur(5px); animation: hue 4s linear infinite; }

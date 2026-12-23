@@ -34,6 +34,15 @@ function headIcons() {
   document.querySelector('link[rel="manifest"]').href = "manifest-2027.webmanifest";
 }
 
+// Das Symbol im Browser-Tab passt sich der Jahreszeit an
+const FAVICONS = { winter: "favicon-winter", midnight: "favicon-party", party: "favicon-party", normal: "icon-192-2027" };
+function setFavicon(s) {
+  const link = document.createElement("link");
+  link.rel = "icon"; link.type = "image/png"; link.href = `icons/${FAVICONS[s]}.png`;
+  document.querySelector('link[rel="icon"]')?.remove();
+  document.head.append(link);
+}
+
 let preview = "";
 export function setPreview(s) { preview = s; apply(); }
 export const getPreview = () => preview;
@@ -62,6 +71,7 @@ function apply() {
   season = s;
   document.documentElement.dataset.season = s;
   headIcons();
+  setFavicon(s);
   sparks = []; rockets = [];
   flakes = []; if (s === "winter") makeFlakes();
   const year = document.getElementById("year");

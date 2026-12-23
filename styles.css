@@ -242,3 +242,14 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 .sheet-body { touch-action: pan-y; }
 .files .menu { padding: 0 4px; min-height: 50px; }
 .files .menu span { overflow-wrap: anywhere; }
+
+/* Druckseite für den QR-Code */
+#print { display: none; }
+@media print {
+  html, body { background: #fff !important; color: #000 !important; min-height: 0; }
+  body > *:not(#print) { display: none !important; }
+  body > #print { display: block; text-align: center; padding-top: 12mm; }
+  #print h1 { font-size: 40pt; }
+  #print p { font-size: 14pt; margin: 4mm 0; }
+  #print img { width: 130mm; max-width: 90%; }
+}

@@ -355,6 +355,24 @@ function qrCanvas(link) {
   return c;
 }
 
+// Ausdrucken: eigene Druckseite. Die App vom Home-Bildschirm kann auf dem iPhone oft nicht selbst drucken,
+// dort geht es über das Teilen-Menü ("Drucken").
+function printQr(canvas, link) {
+  const png = canvas.toDataURL("image/png");
+  if (navigator.standalone) {
+    const bytes = Uint8Array.from(atob(png.split(",")[1]), (c) => c.charCodeAt(0));
+    const file = new File([bytes], "Happen-QR-Code.png", { type: "image/png" });
+    if (navigator.canShare?.({ files: [file] })) {
+      toast("Wähle im Menü „Drucken“");
+      return navigator.share({ files: [file] }).catch(() => {});
+    }
+  }
+  document.getElementById("print")?.remove();
+  const img = h("img", { src: png, alt: "QR-Code" });
+  document.body.append(h("div", { id: "print" }, h("h1", { text: "Happen" }), h("p", { text: "Scanne den Code mit der Kamera." }), img, h("p", { text: link })));
+  return img.decode().catch(() => {}).then(() => window.print());
+}
+
 function qrSheet() {
   const link = location.href.split(/[?#]/)[0].replace(/index\.html$/, "");
   sheet("QR-Code", (body) => {
@@ -362,7 +380,8 @@ function qrSheet() {
     body.append(code,
       h("p", { class: "center", text: "Mit der Kamera scannen, um Happen zu öffnen." }),
       h("p", { class: "fine center", text: link }),
-      h("button", { type: "button", class: "primary", text: "Link teilen", onclick: guard(async () => {
+      h("button", { type: "button", class: "primary", text: "Ausdrucken", onclick: guard(() => printQr(code, link)) }),
+      h("button", { type: "button", class: "secondary", text: "Link teilen", onclick: guard(async () => {
         if (navigator.share) await navigator.share({ title: "Happen", url: link }).catch(() => {});
         else { await navigator.clipboard.writeText(link); toast("Link kopiert"); }
       }) }));

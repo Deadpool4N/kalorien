@@ -1,0 +1,488 @@
+import { h, iconButton, sheet, closeAllSheets, swipeRow, toast, countTo, pop, slide } from "./ui.js";
+import { icon, logo } from "./icons.js";
+import { store, CLOUD, INVITE, FUNCTIONS_URL, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
+import { parseFood } from "./foods.js";
+import { startFx, celebrate, setPreview, getPreview } from "./fx.js";
+import { openAssistant } from "./assistant.js";
+
+// Schutz gegen Einbetten in fremde Seiten (GitHub Pages erlaubt keine eigenen Sicherheits-Header)
+if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("frame"); }
+
+const root = document.getElementById("app");
+const MEALS = [["fruehstueck", "Frühstück", "sunrise"], ["mittag", "Mittagessen", "sun"], ["abend", "Abendessen", "moon"], ["snack", "Snack", "apple"]];
+const GOAL_MIN = 1400, GOAL_MAX = 4500;
+
+let user = null, goal = 2000, day = key(new Date()), entries = [], week = [], tab = "today", els = null, loadSeq = 0;
+
+function key(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+const shift = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return key(d); };
+const sum = (list, f = "kcal") => Math.round(list.reduce((a, e) => a + (+e[f] || 0), 0));
+const mealNow = () => { const h_ = new Date().getHours(); return h_ < 11 ? "fruehstueck" : h_ < 15 ? "mittag" : h_ < 17 ? "snack" : h_ < 22 ? "abend" : "snack"; };
+const dayName = (k) => k === key(new Date()) ? "Heute" : k === shift(key(new Date()), -1) ? "Gestern" : fromKey(k).toLocaleDateString("de-DE", { weekday: "long" });
+
+const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.warn(e); toast(e.message || "Das hat nicht geklappt."); } };
+
+/* ---------- Anmeldung ---------- */
+function authView() {
+  let signup = false;
+  const name = h("input", { type: "text", name: "username", autocomplete: "username", autocapitalize: "none", spellcheck: "false", maxlength: "20", required: true, placeholder: "Benutzername", "aria-label": "Benutzername" });
+  const pass = h("input", { type: "password", name: "password", autocomplete: "current-password", maxlength: "72", required: true, placeholder: "Passwort", "aria-label": "Passwort" });
+  const pass2 = h("input", { type: "password", autocomplete: "new-password", maxlength: "72", placeholder: "Passwort wiederholen", "aria-label": "Passwort wiederholen", hidden: true });
+  const invite = h("input", { type: "text", autocapitalize: "none", placeholder: "Einladungscode", "aria-label": "Einladungscode", hidden: true });
+  const error = h("p", { class: "error", role: "alert" });
+  const note = h("p", { class: "fine", hidden: true, text: `Mindestens ${PASSWORD_MIN} Zeichen. Es gibt keine E-Mail, also auch kein „Passwort vergessen“. Merk es dir gut.` });
+  const submit = h("button", { type: "submit", class: "primary", text: "Anmelden" });
+  const seg = h("div", { class: "seg", role: "tablist" });
+  const tabs = ["Anmelden", "Neues Konto"].map((t, i) => h("button", { type: "button", role: "tab", text: t, "aria-selected": String(i === 0), onclick: () => mode(i === 1) }));
+  seg.append(h("i"), ...tabs);
+  function mode(v) {
+    signup = v; seg.classList.toggle("second", v);
+    tabs.forEach((b, i) => b.setAttribute("aria-selected", String(i === (v ? 1 : 0))));
+    pass2.hidden = note.hidden = !v; invite.hidden = !(v && INVITE);
+    pass.autocomplete = v ? "new-password" : "current-password";
+    submit.textContent = v ? "Konto erstellen" : "Anmelden";
+    error.textContent = "";
+  }
+  const form = h("form", { class: "auth-form" }, name, pass, pass2, invite, note, error, submit);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const u = name.value.trim().toLowerCase(), p = pass.value;
+    error.textContent = "";
+    if (signup) {
+      const bad = checkCredentials(u, p) || (p !== pass2.value ? "Die Passwörter sind nicht gleich." : "");
+      if (bad) return void (error.textContent = bad);
+    } else if (!USERNAME_RE.test(u)) return void (error.textContent = "Benutzername oder Passwort stimmt nicht.");
+    submit.disabled = true; submit.textContent = "Einen Moment";
+    try {
+      user = signup ? await store.signup(u, p, invite.value.trim()) : await store.login(u, p);
+      await enter();
+      celebrate();
+    } catch (err) {
+      error.textContent = err.message;
+      submit.disabled = false; submit.textContent = signup ? "Konto erstellen" : "Anmelden";
+    }
+  });
+  root.className = "auth";
+  root.replaceChildren(
+    h("div", { class: "auth-hero" }, logo(), h("h1", { text: "Happen" }), h("p", { text: "Sag, was auf dem Teller liegt. Happen zählt mit." })),
+    h("div", { class: "glass auth-card" }, seg, form),
+    CLOUD ? null : h("p", { class: "fine center", text: "Gerätemodus: Dein Konto und deine Daten bleiben verschlüsselt auf diesem Gerät." }),
+  );
+  [...root.children].forEach((c, i) => pop(c, i * 90));
+}
+
+/* ---------- Grundgerüst ---------- */
+function shell() {
+  const nav = h("nav", { class: "tabbar glass", "aria-label": "Bereiche" });
+  const items = [["today", "Heute", "plate"], ["week", "Verlauf", "chart"], ["me", "Profil", "person"]];
+  const buttons = items.map(([id, label, ic]) => h("button", { type: "button", onclick: () => go(id) }, icon(ic), h("span", { text: label })));
+  nav.append(h("i", { class: "tab-pill" }), ...buttons);
+  const view = h("div", { class: "view" });
+  const orb = h("button", { type: "button", class: "orb fab-orb", "aria-label": "Assistent öffnen", onclick: () => openAssistant(assistantContext) }, h("i"), h("i"), h("i"));
+  const add = h("button", { type: "button", class: "fab-add", "aria-label": "Essen eintragen", onclick: () => addSheet() }, icon("plus"));
+  root.className = "shell";
+  root.replaceChildren(view, h("div", { class: "dock" }, orb, nav, add));
+  els = { nav, buttons, view, items };
+}
+
+function go(id) {
+  const from = els.items.findIndex(([x]) => x === tab), to = els.items.findIndex(([x]) => x === id);
+  tab = id;
+  render();
+  if (from !== to) slide(els.view, to > from ? 1 : -1);
+  scrollTo({ top: 0 });
+}
+
+async function load() {
+  const seq = ++loadSeq, d = day;
+  const [g, list] = await Promise.all([store.getGoal(), store.list(shift(d, -6), d)]);
+  if (seq !== loadSeq) return;
+  goal = g; week = list; entries = list.filter((e) => e.day === d);
+}
+
+async function enter() {
+  shell(); tab = "today"; day = key(new Date());
+  await load(); render();
+}
+
+function render() {
+  if (!els) return;
+  const i = els.items.findIndex(([x]) => x === tab);
+  els.nav.dataset.i = i;
+  els.buttons.forEach((b, n) => b.setAttribute("aria-current", n === i ? "page" : "false"));
+  if (tab === "today") todayView(); else if (tab === "week") weekView(); else profileView();
+}
+
+/* ---------- Heute ---------- */
+let lastTotal = 0, ringFrom = 0;
+function ringSvg(share) {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg viewBox="0 0 240 240" class="ring" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd25e"/><stop offset=".55" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e8456b"/></linearGradient></defs>
+    <circle class="track" cx="120" cy="120" r="102"/><circle class="bar" cx="120" cy="120" r="102" stroke="url(#g)" pathLength="100"/></svg>`;
+  const svg = t.content.firstChild;
+  const bar = svg.querySelector(".bar");
+  bar.style.strokeDasharray = "100";
+  bar.classList.toggle("zero", share <= 0);
+  bar.style.strokeDashoffset = String(100 - ringFrom);
+  ringFrom = Math.min(100, share * 100);
+  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.strokeDashoffset = String(100 - ringFrom); }));
+  return svg;
+}
+
+function todayView() {
+  const total = sum(entries), left = goal - total, isToday = day === key(new Date());
+  const number = h("strong", { class: "num" }); number.dataset.v = lastTotal ? Math.abs(goal - lastTotal) : 0;
+  const floats = h("div", { class: "floats" });
+  const plate = h("div", { class: "plate" }, ringSvg(total / goal),
+    h("div", { class: "plate-center" }, number, h("span", { text: left >= 0 ? "kcal übrig" : "kcal über dem Ziel" }), h("small", { text: `${total.toLocaleString("de-DE")} von ${goal.toLocaleString("de-DE")}` })));
+  const cap = document.createElement("template");
+  cap.innerHTML = `<svg class="snowcap" viewBox="0 0 240 240" aria-hidden="true"><path transform="translate(0 1) scale(1 .68)" d="M42 52C62 20 92 4 120 4s58 16 78 48c-4 8-12 7-15 0-2 8-3 19-10 19s-5-15-11-22c-7-6-12 3-21-2-6-4-9-9-17-7-6 2-5 17-12 17s-5-15-13-17c-9-2-13 8-21 7-5 0-7 1-9 8-2 9-4 14-9 13s-3-10-6-13c-3 4-10 6-12-3z"/></svg>`;
+  plate.append(cap.content.firstChild);
+  const stage = h("div", { class: "stage" }, floats, plate);
+  countTo(number, Math.abs(left)); lastTotal = total;
+  daySwipe(stage);
+
+  const withPhoto = entries.filter((e) => e.photo || e.photoPath).slice(-6);
+  const spots = [[2, 4], [76, 0], [80, 68], [0, 70], [40, -7], [39, 82]];
+  withPhoto.forEach((e, i) => {
+    const b = h("button", { type: "button", class: `float f${i}`, "aria-label": `${e.title} ansehen`, onclick: () => entrySheet(e) });
+    b.style.left = `${spots[i][0]}%`; b.style.top = `${spots[i][1]}%`;
+    store.photoUrl(e).then((url) => { if (url) { b.append(h("img", { src: url, alt: "", draggable: "false" })); pop(b, i * 70); } });
+    floats.append(b);
+  });
+
+  const macros = h("div", { class: "macros glass" }, [["protein", "Eiweiß", goal * 0.2 / 4], ["carbs", "Kohlenhydrate", goal * 0.5 / 4], ["fat", "Fett", goal * 0.3 / 9]].map(([f, label, max]) => {
+    const v = sum(entries, f), fill = h("i");
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.min(100, v / max * 100)}%`; }));
+    return h("div", { class: `macro ${f}` }, h("span", { text: label }), h("b", { text: `${v} g` }), h("em", {}, fill));
+  }));
+
+  const meals = MEALS.map(([id, label, ic]) => {
+    const list = entries.filter((e) => e.meal === id);
+    if (!list.length) return null;
+    return h("section", { class: "meal" }, h("h3", {}, icon(ic), h("span", { text: label }), h("b", { text: `${sum(list)} kcal` })),
+      h("ul", { class: "glass rows" }, list.map(entryRow)));
+  });
+
+  els.view.replaceChildren(
+    h("header", { class: "top" },
+      iconButton("left", "Tag zurück", () => changeDay(-1)),
+      h("div", {}, h("h1", { text: dayName(day) }), h("p", { text: fromKey(day).toLocaleDateString("de-DE", { day: "numeric", month: "long" }) })),
+      iconButton("right", "Tag vor", () => changeDay(1), isToday ? "off" : "")),
+    h("div", { class: "cols" },
+      h("div", { class: "col" }, stage, macros),
+      h("div", { class: "col" }, entries.length ? meals : h("div", { class: "empty glass" },
+        h("p", { text: isToday ? "Dein Teller ist noch leer." : "An diesem Tag wurde nichts eingetragen." }),
+        h("button", { type: "button", class: "primary", text: "Essen eintragen", onclick: () => addSheet() })))),
+  );
+}
+
+function entryRow(e) {
+  const thumb = h("span", { class: "thumb" }, icon(MEALS.find((m) => m[0] === e.meal)?.[2] || "plate"));
+  if (e.photo || e.photoPath) store.photoUrl(e).then((u) => u && thumb.replaceChildren(h("img", { src: u, alt: "" })));
+  const content = h("button", { type: "button", class: "entry", onclick: () => entrySheet(e) }, thumb,
+    h("span", { class: "entry-text" }, h("b", { text: e.title }), h("small", { text: e.items.map((i) => `${i.grams ? i.grams + " g " : ""}${i.name}`).join(", ") })),
+    h("span", { class: "entry-kcal", text: `${e.kcal}` }));
+  return swipeRow(content, guard(() => removeEntry(e)));
+}
+
+async function removeEntry(e) {
+  await store.remove(e);
+  await load(); render();
+  let undone = false;
+  toast("Gelöscht", "Rückgängig", guard(async () => { undone = true; await store.restore(e); await load(); render(); }));
+  setTimeout(() => { if (!undone) store.purge(e).catch(() => {}); }, 6000);
+}
+
+function entrySheet(e) {
+  sheet(e.title, (body, close) => {
+    if (e.photo || e.photoPath) {
+      const img = h("img", { class: "big-photo", alt: e.title });
+      store.photoUrl(e).then((u) => { if (u) img.src = u; });
+      body.append(img);
+    }
+    body.append(
+      h("p", { class: "total", text: `${e.kcal} kcal` }),
+      h("ul", { class: "facts" }, e.items.map((i) => h("li", {}, h("span", { text: `${i.name}${i.grams ? `, ${i.grams} g` : ""}` }), h("b", { text: `${i.kcal} kcal` })))),
+      h("p", { class: "fine", text: `Eiweiß ${Math.round(e.protein)} g, Kohlenhydrate ${Math.round(e.carbs)} g, Fett ${Math.round(e.fat)} g. Alle Werte sind Schätzungen.` }),
+      h("button", { type: "button", class: "secondary danger", text: "Eintrag löschen", onclick: guard(async () => { close(); await removeEntry(e); }) }),
+    );
+  });
+}
+
+const changeDay = guard(async (n) => {
+  const next = shift(day, n);
+  if (next > key(new Date())) return;
+  day = next; lastTotal = 0;
+  await load(); render();
+  slide(els.view.querySelector(".cols"), n);
+});
+
+function daySwipe(el) {
+  let x0 = null, y0 = 0, dx = 0, axis = "";
+  el.addEventListener("pointerdown", (e) => { if (e.target.closest(".float")) return; x0 = e.clientX; y0 = e.clientY; dx = 0; axis = ""; });
+  el.addEventListener("pointermove", (e) => {
+    if (x0 === null) return;
+    dx = e.clientX - x0; const dy = e.clientY - y0;
+    if (!axis && Math.hypot(dx, dy) > 8) { axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
+    if (axis === "x") { el.style.transition = "none"; el.style.translate = `${dx * 0.55}px 0`; }
+  });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null; el.style.transition = ""; el.style.translate = "";
+    if (axis === "x" && Math.abs(dx) > 70) changeDay(dx > 0 ? -1 : 1);
+  };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
+
+/* ---------- Verlauf ---------- */
+function weekView() {
+  const days = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
+  const totals = days.map((d) => sum(week.filter((e) => e.day === d)));
+  const max = Math.max(goal * 1.25, ...totals);
+  const used = totals.filter(Boolean);
+  const line = h("i", { class: "goal-line" }); line.style.bottom = `${28 + goal / max * 190}px`;
+  const bars = days.map((d, i) => {
+    const fill = h("i");
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.height = `${totals[i] / max * 190}px`; }));
+    return h("button", { type: "button", class: "bar-day", "aria-label": `${fromKey(d).toLocaleDateString("de-DE")}: ${totals[i]} Kalorien`, onclick: guard(async () => { day = d; lastTotal = 0; await load(); go("today"); }) },
+      h("small", { text: totals[i] ? String(totals[i]) : "" }), fill, h("span", { text: fromKey(d).toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "") }));
+  });
+  els.view.replaceChildren(
+    h("header", { class: "top solo" }, h("div", {}, h("h1", { text: "Verlauf" }), h("p", { text: "Die letzten 7 Tage" }))),
+    h("div", { class: "glass chart" }, line, bars),
+    h("p", { class: "fine", text: `Die gestrichelte Linie ist dein Ziel von ${goal} kcal. Tippe auf einen Tag, um ihn zu öffnen.` }),
+    h("div", { class: "glass stat" }, h("span", { text: "Durchschnitt an eingetragenen Tagen" }), h("b", { text: used.length ? `${Math.round(used.reduce((a, b) => a + b, 0) / used.length)} kcal` : "noch keine Daten" })),
+  );
+}
+
+/* ---------- Profil ---------- */
+async function saveGoal(v) {
+  goal = Math.min(GOAL_MAX, Math.max(GOAL_MIN, Math.round(v / 50) * 50));
+  await store.setGoal(goal);
+  return goal;
+}
+
+function profileView() {
+  const value = h("b", { class: "goal-value", text: `${goal} kcal` });
+  const step = (n) => guard(async () => { value.textContent = `${await saveGoal(goal + n)} kcal`; pop(value); });
+  const row = (ic, label, onclick, cls = "") => h("button", { type: "button", class: `menu ${cls}`, onclick }, icon(ic), h("span", { text: label }), icon("right", "chev"));
+  const seasons = [["", "Automatisch"], ["winter", "Winter"], ["midnight", "0 Uhr"], ["normal", "Normal"]];
+  const chips = h("div", { class: "chips" }, seasons.map(([id, label]) => h("button", { type: "button", text: label, "aria-pressed": String(getPreview() === id), onclick: () => { setPreview(id); render(); } })));
+  els.view.replaceChildren(
+    h("header", { class: "top solo" }, h("div", {}, h("h1", { text: user }), h("p", { text: CLOUD ? "Online-Konto" : "Konto auf diesem Gerät" }))),
+    h("div", { class: "glass block" }, h("h3", { text: "Tagesziel" }),
+      h("div", { class: "stepper" }, iconButton("minus", "Ziel senken", step(-50)), value, iconButton("plus", "Ziel erhöhen", step(50))),
+      h("p", { class: "fine", text: "Wie viel du brauchst, hängt von Alter, Größe und Bewegung ab. Im Zweifel frag eine Ärztin oder einen Arzt." })),
+    h("div", { class: "glass menu-list" },
+      row("share", "Zum Home-Bildschirm hinzufügen", installSheet),
+      row("widget", "Widget einrichten", widgetSheet),
+      row("lock", "Abmelden", guard(logout)),
+      row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
+    h("div", { class: "glass block" }, h("h3", { text: "Design-Vorschau" }), chips,
+      h("p", { class: "fine", text: "Automatisch: Winter bis Silvester, um 0 Uhr Feuerwerk mit 2027 bis 3 Uhr, Feuerwerk bis Mitternacht danach, ab 2. Januar normal." })),
+  );
+}
+
+async function logout() {
+  closeAllSheets(); await store.logout();
+  user = null; els = null; entries = []; week = []; lastTotal = ringFrom = 0; goal = 2000;
+  setPreview(""); authView();
+}
+
+function deleteSheet() {
+  sheet("Konto löschen", (body) => {
+    const input = h("input", { type: "text", autocapitalize: "none", placeholder: "Benutzername eintippen", "aria-label": "Benutzername zur Bestätigung" });
+    body.append(h("p", { text: `Alle Einträge und Fotos von „${user}“ werden endgültig gelöscht. Tippe deinen Benutzernamen, um zu bestätigen.` }), input,
+      h("button", { type: "button", class: "primary danger", text: "Endgültig löschen", onclick: guard(async () => {
+        if (input.value.trim().toLowerCase() !== user) return toast("Der Name stimmt nicht.");
+        await store.deleteAccount(); closeAllSheets(); user = null; els = null; authView(); toast("Konto gelöscht");
+      }) }));
+  });
+}
+
+function installSheet() {
+  sheet("Auf den Home-Bildschirm", (body) => body.append(
+    h("ol", { class: "steps" },
+      h("li", {}, "Öffne diese Seite in Safari."),
+      h("li", {}, "Tippe auf Teilen ", icon("share", "inline"), " (ggf. erst auf die drei Punkte)."),
+      h("li", {}, "Wähle „Zum Home-Bildschirm“ und tippe auf „Hinzufügen“.")),
+    h("p", { class: "fine", text: "Danach startet Happen mit eigenem Icon im Vollbild." })));
+}
+
+function widgetSheet() {
+  sheet("Widget", (body) => {
+    body.append(h("p", { text: "iPhone erlaubt Webseiten keine eigenen Widgets. Mit der kostenlosen App Scriptable geht es trotzdem: Sie zeigt deine übrigen Kalorien auf dem Home-Bildschirm." }));
+    if (!CLOUD) return body.append(h("p", { class: "fine", text: "Dafür braucht es die Online-Konten. Die Anleitung steht in der README, Schritt 2." }));
+    body.append(
+      h("ol", { class: "steps" },
+        h("li", { text: "Lade „Scriptable“ aus dem App Store." }),
+        h("li", { text: "Tippe unten auf „Code kopieren“." }),
+        h("li", { text: "In Scriptable: Plus, einfügen, oben „Happen“ als Namen eingeben." }),
+        h("li", { text: "Home-Bildschirm lange drücken, Widget „Scriptable“ hinzufügen, als Skript „Happen“ wählen." })),
+      h("button", { type: "button", class: "primary", text: "Code kopieren", onclick: guard(async () => {
+        // Safari erlaubt Kopieren nur direkt nach dem Antippen, deshalb bekommt es ein Versprechen.
+        const text = (async () => {
+          const [token, tpl] = await Promise.all([store.widgetToken(), fetch("widget/happen-widget.js").then((r) => r.text())]);
+          return tpl.replace("__URL__", `${FUNCTIONS_URL}/widget`).replace("__TOKEN__", token).replace("__APP__", location.href.split(/[?#]/)[0]);
+        })();
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
+        toast("Code kopiert. Teile ihn mit niemandem.");
+      }) }),
+      h("p", { class: "fine", text: "Jedes neue Kopieren macht den alten Widget-Code ungültig. Der Code kann nur deine Tageszahlen lesen." }));
+  });
+}
+
+/* ---------- Essen eintragen ---------- */
+function addSheet(mode = "text", prefill = "", auto = false) {
+  const target = day;
+  sheet("Essen eintragen", (body, close) => {
+    let photo = null, current = mode;
+    const text = h("textarea", { rows: "3", maxlength: "2000", "aria-label": "Was hast du gegessen?" });
+    const url = h("input", { type: "url", inputmode: "url", maxlength: "300", placeholder: "Link zum TikTok-Video", "aria-label": "TikTok-Link" });
+    const file = h("input", { type: "file", accept: "image/*", class: "visually-hidden", id: "photo" });
+    const drop = h("label", { class: "drop", for: "photo" }, icon("camera"), h("span", { text: "Foto aufnehmen oder auswählen" }));
+    const link = prefill.match(/https:\/\/\S*tiktok\.com\/\S+/i)?.[0];
+    if (link) url.value = link;
+    text.value = prefill.replace(link || "", "").trim();
+    const result = h("div", { class: "result" });
+    const submit = h("button", { type: "submit", class: "primary", text: "Kalorien berechnen" });
+    const seg = h("div", { class: "seg three", role: "tablist" });
+    const modes = [["text", "Text", "text"], ["photo", "Foto", "camera"], ["tiktok", "TikTok", "link"]];
+    const tabs = modes.map(([id, label, ic]) => h("button", { type: "button", role: "tab", onclick: () => setMode(id) }, icon(ic), h("span", { text: label })));
+    seg.append(h("i"), ...tabs);
+    function setMode(id) {
+      current = id;
+      const i = modes.findIndex((m) => m[0] === id);
+      seg.dataset.i = i;
+      tabs.forEach((b, n) => b.setAttribute("aria-selected", String(n === i)));
+      drop.hidden = id !== "photo"; url.hidden = id !== "tiktok";
+      text.placeholder = id === "text" ? "z. B. 200 g Nudeln mit Pesto und ein Apfel" : id === "photo" ? "Was ist auf dem Foto? (hilft beim Schätzen)" : "Zutaten aus dem Video, falls sie nicht in der Beschreibung stehen";
+      result.replaceChildren();
+    }
+    file.addEventListener("change", guard(async () => {
+      if (!file.files[0]) return;
+      photo = await shrinkPhoto(file.files[0]);
+      const img = h("img", { src: photo.dataUrl, alt: "Dein Foto" });
+      drop.replaceChildren(img); drop.classList.add("has"); pop(img);
+    }));
+    const form = h("form", {}, url, file, drop, text, submit);
+    form.addEventListener("submit", guard(async (e) => {
+      e?.preventDefault();
+      const t = text.value.trim(), u = url.value.trim();
+      if (current === "tiktok" && u && !/^https:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\//i.test(u)) return toast("Das ist kein TikTok-Link.");
+      if (current === "tiktok" && !u && !t) return toast("Füge den Link ein.");
+      if (current === "photo" && !photo && !t) return toast("Wähle erst ein Foto.");
+      if (current === "text" && !t) return toast("Schreib auf, was du gegessen hast.");
+      submit.disabled = true; submit.textContent = "Rechne"; submit.classList.add("busy");
+      try {
+        let res = null, notice = "";
+        if (CLOUD) {
+          try {
+            res = await store.analyze({ text: t, url: current === "tiktok" ? u : "", image: current === "photo" && photo ? photo.dataUrl.split(",")[1] : "" });
+          } catch (err) { notice = err.message; }
+        }
+        if (!res) {
+          const p = parseFood(t);
+          res = { title: "", items: p.items, servings: 1 };
+          if (p.unknown.length) notice += ` Nicht erkannt: ${p.unknown.join(", ")}.`;
+          if (!CLOUD && current !== "text" && !p.items.length) notice += " Foto und TikTok erkennt erst die KI (README, Schritt 2). Schreib die Zutaten ins Feld oder trag die Kalorien selbst ein.";
+        }
+        review(res, notice.trim(), current === "tiktok" && u);
+      } finally { submit.disabled = false; submit.textContent = "Kalorien berechnen"; submit.classList.remove("busy"); }
+    }));
+
+    function review(res, notice, fromTikTok) {
+      const items = (res.items || []).map((i) => ({ ...i }));
+      let share = 1 / Math.max(1, res.servings || 1), meal = mealNow();
+      const title = h("input", { type: "text", maxlength: "80", placeholder: "Name der Mahlzeit", "aria-label": "Name der Mahlzeit" });
+      title.value = res.title || items.map((i) => i.name).slice(0, 3).join(", ");
+      const total = h("p", { class: "total" });
+      const list = h("ul", { class: "facts edit" });
+      const scaled = (i) => ({ name: i.name, grams: Math.round(i.grams * share), kcal: Math.round(i.kcal * share), protein: +(i.protein * share).toFixed(1), carbs: +(i.carbs * share).toFixed(1), fat: +(i.fat * share).toFixed(1) });
+      const draw = () => {
+        list.replaceChildren(...items.map((i, n) => {
+          const s = scaled(i);
+          const kcal = h("input", { type: "number", inputmode: "numeric", min: "0", max: "9999", "aria-label": `Kalorien für ${i.name}` }); kcal.value = s.kcal;
+          kcal.addEventListener("change", () => { i.kcal = Math.max(0, Math.min(9999, +kcal.value || 0)) / share; draw(); });
+          const scale = (f) => () => { for (const k of ["grams", "kcal", "protein", "carbs", "fat"]) i[k] *= f; draw(); };
+          return h("li", {}, h("span", {}, h("b", { text: i.name }), s.grams ? h("small", { text: `${s.grams} g` }) : null),
+            h("span", { class: "amount" }, iconButton("minus", "Weniger", scale(0.8)), kcal, iconButton("plus", "Mehr", scale(1.25)), iconButton("close", "Entfernen", () => { items.splice(n, 1); draw(); })));
+        }));
+        total.textContent = `${sum(items.map(scaled))} kcal`;
+      };
+      const own = h("input", { type: "number", inputmode: "numeric", min: "1", max: "9999", placeholder: "Eigene kcal", "aria-label": "Eigene Kalorienzahl" });
+      const addOwn = () => {
+        const v = +own.value; if (!(v > 0 && v < 10000)) return;
+        items.push({ name: title.value.trim() || "Eigener Eintrag", grams: 0, kcal: v / share, protein: 0, carbs: 0, fat: 0 }); own.value = ""; draw();
+      };
+      const chips = h("div", { class: "chips" }, MEALS.map(([id, label]) => {
+        const b = h("button", { type: "button", text: label, "aria-pressed": String(id === meal), onclick: () => { meal = id; [...chips.children].forEach((c) => c.setAttribute("aria-pressed", String(c === b))); } });
+        return b;
+      }));
+      let servings = null;
+      if (fromTikTok || (res.servings || 1) > 1) {
+        const sv = h("input", { type: "number", inputmode: "numeric", min: "1", max: "24", "aria-label": "Portionen im Rezept" }); sv.value = Math.round(1 / share);
+        sv.addEventListener("input", () => { share = 1 / Math.max(1, Math.min(24, +sv.value || 1)); draw(); });
+        servings = h("label", { class: "servings" }, h("span", { text: "Das Rezept ergibt so viele Portionen (du isst eine)" }), sv);
+      }
+      const save = h("button", { type: "button", class: "primary", text: "Eintragen", onclick: guard(async () => {
+        addOwn();
+        if (!items.length) return toast("Noch nichts zum Eintragen.");
+        const final = items.map(scaled);
+        save.disabled = true;
+        try {
+          const before = sum(entries);
+          await store.add({ day: target, meal, title: (title.value.trim() || "Mahlzeit").slice(0, 80), items: final, kcal: sum(final), protein: sum(final, "protein"), carbs: sum(final, "carbs"), fat: sum(final, "fat") }, photo);
+          close(); day = target; await load(); tab = "today"; render(); toast("Eingetragen");
+          if (before < goal * 0.9 && sum(entries) >= goal * 0.9 && sum(entries) <= goal * 1.1) celebrate();
+        } finally { save.disabled = false; }
+      }) });
+      result.replaceChildren(
+        notice ? h("p", { class: "notice", text: notice }) : "",
+        title, total, list,
+        h("div", { class: "own" }, own, iconButton("plus", "Eigene Kalorien hinzufügen", () => { addOwn(); })),
+        servings || "", chips,
+        h("p", { class: "fine", text: "Schätzwerte. Du kannst jede Zahl ändern." }), save);
+      draw(); pop(result);
+      result.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    body.append(seg, form, result);
+    setMode(mode);
+    if (auto) form.requestSubmit();
+  });
+}
+
+const assistantContext = {
+  cloud: CLOUD, icon,
+  today: () => ({ goal, total: sum(entries), entries }),
+  setGoal: async (v) => { const g = await saveGoal(v); render(); return g; },
+  removeLast: async () => { const e = entries.at(-1); if (e) await removeEntry(e); return e; },
+  add: addSheet,
+};
+
+/* ---------- Start ---------- */
+// Tageswechsel um 0 Uhr, auch wenn die App offen bleibt
+let today = key(new Date());
+setInterval(guard(async () => {
+  const now = key(new Date());
+  if (now === today) return;
+  const follow = day === today;
+  today = now;
+  if (follow && user) { day = now; lastTotal = 0; await load(); render(); }
+}), 1000);
+startFx();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+document.addEventListener("visibilitychange", guard(async () => {
+  if (document.hidden || !user) return;
+  if (tab === "today" && !document.querySelector(".sheet-wrap, .assist")) { await load(); render(); }
+}));
+(async () => {
+  try {
+    user = await store.init();
+    if (user) await enter(); else authView();
+  } catch (e) { console.warn(e); authView(); toast("Konnte nicht verbinden."); }
+})();

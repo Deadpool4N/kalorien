@@ -1,0 +1,139 @@
+// Bausteine: DOM, Feder-Animationen, Sheets mit Wischgeste, Wisch-Zeilen, Toast.
+import { icon } from "./icons.js";
+
+export function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...kids.flat().filter((c) => c != null && c !== false));
+  return el;
+}
+
+export const iconButton = (name, label, onclick, cls = "") => h("button", { type: "button", class: `iconbtn ${cls}`, "aria-label": label, onclick }, icon(name));
+
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SPRING = "cubic-bezier(.22,1.2,.36,1)";
+
+let openSheets = [];
+export function sheet(title, build) {
+  const layer = document.getElementById("layer");
+  const before = document.activeElement;
+  const body = h("div", { class: "sheet-body" });
+  const grab = h("div", { class: "sheet-head" }, h("i", { class: "grabber" }), h("h2", { text: title }));
+  const panel = h("section", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": title }, grab, body);
+  const shade = h("div", { class: "shade" });
+  const wrap = h("div", { class: "sheet-wrap" }, shade, panel);
+  let closed = false;
+  function close() {
+    if (closed) return; closed = true;
+    openSheets = openSheets.filter((c) => c !== close);
+    wrap.classList.remove("open");
+    panel.style.transform = "";
+    setTimeout(() => { wrap.remove(); before?.focus?.(); }, reduced() ? 0 : 380);
+    onclose.forEach((f) => f());
+  }
+  const onclose = [];
+  grab.append(iconButton("close", "Schließen", close, "sheet-x"));
+  shade.addEventListener("click", close);
+  layer.append(wrap);
+  build(body, close, (f) => onclose.push(f));
+  openSheets.push(close);
+  panel.getBoundingClientRect();
+  wrap.classList.add("open");
+
+  // Nach unten ziehen zum Schließen
+  let y0 = null, dy = 0, t0 = 0;
+  grab.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    y0 = e.clientY; t0 = e.timeStamp; dy = 0; grab.setPointerCapture(e.pointerId); panel.classList.add("dragging");
+  });
+  grab.addEventListener("pointermove", (e) => {
+    if (y0 === null) return;
+    dy = e.clientY - y0;
+    panel.style.transform = `translateY(${dy > 0 ? dy : dy / 6}px)`;
+  });
+  const end = (e) => {
+    if (y0 === null) return;
+    const speed = dy / Math.max(1, e.timeStamp - t0);
+    y0 = null; panel.classList.remove("dragging");
+    if (dy > 130 || speed > 0.6) close(); else panel.style.transform = "";
+  };
+  grab.addEventListener("pointerup", end);
+  grab.addEventListener("pointercancel", end);
+  return close;
+}
+export const closeAllSheets = () => [...openSheets].forEach((c) => c());
+addEventListener("keydown", (e) => { if (e.key === "Escape") openSheets.at(-1)?.(); });
+
+// Zeile nach links wischen, um zu löschen
+export function swipeRow(content, onDelete) {
+  const front = h("div", { class: "row-front" }, content);
+  const del = h("button", { type: "button", class: "row-del", "aria-label": "Eintrag löschen" }, icon("trash"));
+  const row = h("li", { class: "row" }, del, front);
+  let x0 = null, y0 = 0, base = 0, x = 0, axis = "";
+  const set = (v) => { x = v; front.style.transform = `translateX(${v}px)`; row.classList.toggle("revealed", v < -4); };
+  const remove = () => {
+    row.style.height = `${row.offsetHeight}px`; row.getBoundingClientRect();
+    row.classList.add("gone"); row.style.height = "0px";
+    setTimeout(onDelete, reduced() ? 0 : 320);
+  };
+  del.addEventListener("click", remove);
+  del.addEventListener("focus", () => set(-84));
+  front.addEventListener("pointerdown", (e) => { x0 = e.clientX; y0 = e.clientY; base = x; axis = ""; });
+  front.addEventListener("pointermove", (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!axis && Math.hypot(dx, dy) > 8) {
+      axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (axis === "x") { front.setPointerCapture(e.pointerId); front.classList.add("dragging"); }
+    }
+    if (axis === "x") set(Math.min(0, base + dx));
+  });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null; front.classList.remove("dragging");
+    if (axis !== "x") return;
+    if (x < -row.offsetWidth * 0.55) remove(); else set(x < -44 ? -84 : 0);
+  };
+  front.addEventListener("pointerup", end);
+  front.addEventListener("pointercancel", end);
+  return row;
+}
+
+let toastTimer;
+export function toast(message, actionLabel, action) {
+  const t = document.getElementById("toast");
+  t.replaceChildren(h("span", { text: message }));
+  if (actionLabel) t.append(h("button", { type: "button", text: actionLabel, onclick: () => { t.classList.remove("show"); action(); } }));
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), actionLabel ? 5500 : 3200);
+}
+
+export function countTo(el, to) {
+  const from = +el.dataset.v || 0;
+  el.dataset.v = to;
+  if (reduced() || document.hidden || from === to) { el.textContent = to.toLocaleString("de-DE"); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    if (+el.dataset.v !== to) return;
+    const k = Math.min(1, (t - t0) / 700), e = 1 - (1 - k) ** 4;
+    el.textContent = Math.round(from + (to - from) * e).toLocaleString("de-DE");
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+export function pop(el, delay = 0) {
+  if (reduced()) return;
+  el.animate([{ opacity: 0, scale: "0.7" }, { opacity: 1, scale: "1" }], { duration: 520, delay, easing: SPRING, fill: "backwards" });
+}
+export function slide(el, dir) {
+  if (reduced()) return;
+  el.animate([{ opacity: 0, translate: `${dir * 48}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 460, easing: SPRING });
+}

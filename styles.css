@@ -269,3 +269,6 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 .swatches { display: flex; justify-content: space-between; }
 .swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
 .swatch input[type="color"] { width: 54px; height: 54px; min-height: 0; padding: 3px; border-radius: 18px; border: 1px solid var(--edge); background: var(--field); }
+
+.store-link { display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+.store-link, .store-link:visited { color: inherit; }

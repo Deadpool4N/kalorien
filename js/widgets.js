@@ -104,11 +104,12 @@ export function widgetStudio(info, extra) {
     };
 
     body.append(canvas, chips(TYPES, "type", "Widget"), h("h3", { text: "Stil" }), chips(LOOKS, "style", "Stil"), designer,
-      h("button", { type: "button", class: "primary", text: "Widget holen", onclick: getFile }),
+      h("a", { class: "secondary store-link", href: "https://apps.apple.com/app/scriptable/id1405459188", target: "_blank", rel: "noopener", text: "1. Scriptable im App Store laden" }),
+      h("button", { type: "button", class: "primary", text: "2. Widget holen", onclick: getFile }),
       extra.cloud ? null : h("button", { type: "button", class: "secondary", text: "Heutige Zahlen ans Widget senden", onclick: send }),
       h("ol", { class: "steps" },
-        h("li", { text: "Lade die kostenlose App „Scriptable“ aus dem App Store." }),
-        h("li", { text: "Tippe oben auf „Widget holen“ und wähle im Teilen-Menü „Scriptable“." }),
+        h("li", { text: "Scriptable laden (kostenlos, nur einmal nötig)." }),
+        h("li", { text: "Tippe oben auf „2. Widget holen“ und wähle im Teilen-Menü „Scriptable“." }),
         h("li", { text: "Fehlt Scriptable dort: „In Dateien sichern“, dann die Datei in „Dateien“ antippen oder mit Scriptable teilen." }),
         h("li", { text: "Home-Bildschirm lange drücken, „Scriptable“ als Widget hinzufügen, Skript „Happen“ wählen. „When Interacting“ so lassen, wie es ist." })),
       h("p", { class: "fine", text: "Mehrere Widgets: Trag im Widget unter „Parameter“ uhr, heute, tipp oder ki ein, dahinter wahlweise blau, dunkel, weiss, weihnachten, 2027, eigenes oder auto." }),

@@ -49,7 +49,7 @@ Profil → Aussehen: **Blau** (normal), **Dunkel**, **Weiß**. Das Icon auf dem 
 ## Widgets
 
 Profil → **Widgets und eigenes Design**: Kalorienuhr, Heute gegessen, Essenstipp, KI sprechen; Stile Blau, Dunkel, Weiß, Weihnachten, 2027 oder eigene Farben.
-Dafür die kostenlose App **Scriptable**, den Code kopieren und als Skript `Happen` einfügen. Mit Online-Konto aktualisieren sich die Widgets selbst, im Gerätemodus über den Knopf "Zahlen ans Widget senden".
+Dafür die kostenlose App **Scriptable**: „Widget holen“ tippen und die Datei `Happen.scriptable` mit Scriptable öffnen. Eine Webseite kann keine eigenen iOS-Widgets anlegen; auf den Home-Bildschirm legt man das Widget selbst. Mit Online-Konto aktualisieren sich die Widgets selbst, im Gerätemodus über den Knopf "Zahlen ans Widget senden".
 Nach Änderungen an der Function `widget` diese neu einspielen.
 
 ## Sicherheit

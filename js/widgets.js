@@ -80,17 +80,24 @@ export function widgetStudio(info, extra) {
     const designer = h("div", { class: "designer" }, h("div", { class: "swatches" }, color("a", "Oben"), color("b", "Unten"), color("text", "Schrift"), color("accent", "Farbe")), title);
     function update() { designer.hidden = cfg.style !== "eigenes"; save(cfg); drawPreview(canvas, cfg, info); }
 
-    const copy = async () => {
-      // Safari erlaubt Kopieren nur direkt nach dem Antippen, deshalb bekommt es ein Versprechen.
-      const text = (async () => {
-        const [token, template] = await Promise.all([extra.cloud ? extra.token() : "", fetch("widget/happen-widget.js").then((r) => r.text())]);
-        const config = { type: cfg.type, style: cfg.style, custom: cfg.custom, app: location.href.split(/[?#]/)[0], url: extra.cloud ? extra.url : "", token };
-        return template.replace("__CONFIG__", () => JSON.stringify(config));
-      })();
+    // Fertige Datei für Scriptable: kein Code zum Kopieren, der Skriptname stimmt automatisch.
+    const template = fetch("widget/happen-widget.js").then((r) => { if (!r.ok) throw new Error(); return r.text(); });
+    template.catch(() => {});
+    const getFile = async () => {
       try {
-        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
-        toast("Widget-Code kopiert");
-      } catch { toast("Kopieren hat nicht geklappt."); }
+        const token = extra.cloud ? await extra.token() : "";
+        const config = { type: cfg.type, style: cfg.style, custom: cfg.custom, app: location.href.split(/[?#]/)[0], url: extra.cloud ? extra.url : "", token };
+        const script = (await template).replace("__CONFIG__", () => JSON.stringify(config));
+        const json = JSON.stringify({ always_run_in_app: false, icon: { color: "orange", glyph: "utensils" }, name: "Happen", script, share_sheet_inputs: [] });
+        const file = new File([json], "Happen.scriptable", { type: "text/plain" });
+        if (navigator.canShare?.({ files: [file] })) {
+          try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
+        }
+        const link = h("a", { href: URL.createObjectURL(file), download: file.name });
+        document.body.append(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        toast("Datei geladen: in „Dateien“ öffnen und mit Scriptable teilen");
+      } catch { toast("Das Widget konnte nicht erstellt werden."); }
     };
     const send = () => {
       const data = { day: info.day, goal: info.goal, eaten: info.eaten, meals: info.meals.slice(-8) };
@@ -98,15 +105,15 @@ export function widgetStudio(info, extra) {
     };
 
     body.append(canvas, chips(TYPES, "type", "Widget"), h("h3", { text: "Stil" }), chips(LOOKS, "style", "Stil"), designer,
-      h("button", { type: "button", class: "primary", text: "Widget-Code kopieren", onclick: copy }),
+      h("button", { type: "button", class: "primary", text: "Widget holen", onclick: getFile }),
       h("button", { type: "button", class: "secondary", text: "Heutige Zahlen ans Widget senden", onclick: send }),
       h("ol", { class: "steps" },
         h("li", { text: "Lade die kostenlose App „Scriptable“ aus dem App Store." }),
-        h("li", { text: "Tippe oben auf „Widget-Code kopieren“." }),
-        h("li", { text: "In Scriptable: Plus, einfügen und das Skript „Happen“ nennen." }),
+        h("li", { text: "Tippe oben auf „Widget holen“ und wähle im Teilen-Menü „Scriptable“." }),
+        h("li", { text: "Fehlt Scriptable dort: „In Dateien sichern“, dann die Datei in „Dateien“ antippen oder mit Scriptable teilen." }),
         h("li", { text: "Home-Bildschirm lange drücken, „Scriptable“ als Widget hinzufügen, Skript „Happen“ wählen. „When Interacting“ so lassen, wie es ist." })),
       h("p", { class: "fine", text: "Mehrere Widgets: Trag im Widget unter „Parameter“ uhr, heute, tipp oder ki ein, dahinter wahlweise blau, dunkel, weiss, weihnachten, 2027, eigenes oder auto." }),
-      h("p", { class: "fine", text: extra.cloud ? "Der Code enthält deinen Widget-Schlüssel. Gib ihn nicht weiter. Jedes neue Kopieren macht den alten ungültig." : "Ohne Online-Konto holt sich das Widget die Zahlen nicht selbst. Tippe nach dem Eintragen auf „Zahlen ans Widget senden“." }));
+      h("p", { class: "fine", text: extra.cloud ? "Die Datei enthält deinen Widget-Schlüssel. Gib ihn nicht weiter. Jedes neue Holen macht den alten ungültig." : "Ohne Online-Konto holt sich das Widget die Zahlen nicht selbst. Tippe nach dem Eintragen auf „Zahlen ans Widget senden“." }));
     update(); pop(canvas);
   });
 }

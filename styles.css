@@ -219,3 +219,15 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* Wischgesten */
+.view { min-height: calc(100dvh - 140px); }
+.view, .view *, .auth-form, .seg, .sheet-body form, .sheet-body form * { touch-action: pan-y; }
+.view .stage, .view .row-front, .view .row-front * { touch-action: pan-y; }
+.float, .float *, .tabbar, .tabbar *, #toast { touch-action: none !important; }
+
+/* Quellcode */
+.sheet-body { touch-action: pan-y; }
+.files .menu { padding: 0 4px; min-height: 50px; }
+.files .menu span { overflow-wrap: anywhere; }
+.code { font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--field); border-radius: 16px; padding: 12px; overflow: auto; max-height: 55vh; touch-action: pan-x pan-y; -webkit-user-select: text; user-select: text; tab-size: 2; }

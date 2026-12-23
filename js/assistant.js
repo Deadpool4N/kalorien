@@ -1,5 +1,5 @@
 // Der Assistent: antippen, sprechen oder tippen.
-import { h, iconButton } from "./ui.js";
+import { h, iconButton, pullToClose } from "./ui.js";
 import { parseFood, FOODS } from "./foods.js";
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -28,6 +28,7 @@ export function openAssistant(ctx) {
   form.querySelector(".go").append(ctx.icon("send"));
   form.addEventListener("submit", (e) => { e.preventDefault(); unlock(); handle(input.value); });
   layer.append(root);
+  pullToClose(card, card, close);
   root.getBoundingClientRect();
   root.classList.add("open");
   input.focus({ preventScroll: true });

@@ -1,4 +1,4 @@
-import { h, iconButton, sheet, closeAllSheets, swipeRow, toast, countTo, pop, slide } from "./ui.js";
+import { h, iconButton, sheet, closeAllSheets, swipeRow, swipeX, playful, toast, countTo, pop, slide } from "./ui.js";
 import { icon, logo } from "./icons.js";
 import { store, CLOUD, INVITE, FUNCTIONS_URL, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
 import { parseFood } from "./foods.js";
@@ -63,6 +63,8 @@ function authView() {
       submit.disabled = false; submit.textContent = signup ? "Konto erstellen" : "Anmelden";
     }
   });
+  swipeX(form, (dir) => mode(dir > 0));
+  swipeX(seg, (dir) => mode(dir > 0));
   root.className = "auth";
   root.replaceChildren(
     h("div", { class: "auth-hero" }, logo(), h("h1", { text: "Happen" }), h("p", { text: "Sag, was auf dem Teller liegt. Happen zählt mit." })),
@@ -85,6 +87,19 @@ function shell() {
   root.className = "shell";
   root.replaceChildren(view, h("div", { class: "dock" }, orb, nav, add));
   els = { nav, buttons, view, items };
+  // Seite zur Seite wischen wechselt den Bereich
+  swipeX(view, (dir) => { const n = items.findIndex(([x]) => x === tab) + dir; if (items[n]) go(items[n][0]); }, ".stage, .row, input, textarea");
+  // Finger über die untere Leiste ziehen
+  let start = null, dragging = false;
+  const at = (e) => { const r = nav.getBoundingClientRect(); return Math.max(0, Math.min(2, Math.floor((e.clientX - r.left) / r.width * 3))); };
+  nav.addEventListener("pointerdown", (e) => { start = e.clientX; dragging = false; });
+  nav.addEventListener("pointermove", (e) => {
+    if (start === null) return;
+    if (!dragging && Math.abs(e.clientX - start) > 8) { dragging = true; nav.setPointerCapture(e.pointerId); }
+    if (dragging) nav.dataset.i = at(e);
+  });
+  const drop = (e) => { if (start === null) return; start = null; if (dragging) go(items[at(e)][0]); };
+  nav.addEventListener("pointerup", drop); nav.addEventListener("pointercancel", drop);
 }
 
 function go(id) {
@@ -151,6 +166,7 @@ function todayView() {
     const b = h("button", { type: "button", class: `float f${i}`, "aria-label": `${e.title} ansehen`, onclick: () => entrySheet(e) });
     b.style.left = `${spots[i][0]}%`; b.style.top = `${spots[i][1]}%`;
     store.photoUrl(e).then((url) => { if (url) { b.append(h("img", { src: url, alt: "", draggable: "false" })); pop(b, i * 70); } });
+    playful(b);
     floats.append(b);
   });
 
@@ -282,6 +298,7 @@ function profileView() {
       row("qr", "QR-Code zur Webseite", qrSheet),
       CLOUD ? null : row("spark", store.aiReady() ? "KI ist an" : "KI einschalten", aiSheet),
       row("widget", "Widget einrichten", widgetSheet),
+      row("code", "Quellcode ansehen", sourceSheet),
       row("lock", "Abmelden", guard(logout)),
       row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
     h("div", { class: "glass block" }, h("h3", { text: "Design-Vorschau" }), chips,
@@ -369,6 +386,33 @@ function aiSheet() {
       }) }),
       store.aiReady() ? h("button", { type: "button", class: "secondary danger", text: "Schlüssel entfernen", onclick: guard(async () => { await store.setAiKey(""); done("KI ist aus"); }) }) : "",
       h("p", { class: "fine", text: "Der Schlüssel bleibt verschlüsselt auf diesem Gerät. Fragen, Texte, Fotos und deine Tageswerte gehen an Google und dürfen in der Gratis-Stufe zur Verbesserung genutzt werden. Laut Google ist die Gemini-API ab 18 Jahren." }));
+  });
+}
+
+// Zeigt die Dateien der Webseite. Deine Daten und Schlüssel stehen nicht darin.
+const SOURCES = ["index.html", "styles.css", "config.js", "js/app.js", "js/ui.js", "js/store.js", "js/ai.js", "js/assistant.js", "js/foods.js", "js/fx.js", "js/icons.js", "sw.js", "manifest.webmanifest",
+  "widget/happen-widget.js", "supabase/setup.sql", "supabase/functions/account/index.ts", "supabase/functions/analyze/index.ts", "supabase/functions/widget/index.ts"];
+
+function sourceSheet() {
+  sheet("Quellcode", (body) => {
+    const list = () => {
+      body.replaceChildren(h("div", { class: "files" }, SOURCES.map((f) => h("button", { type: "button", class: "menu", onclick: () => show(f) }, icon("code"), h("span", { text: f }), icon("right", "chev")))));
+      body.scrollTop = 0;
+    };
+    const show = guard(async (file) => {
+      const res = await fetch(file);
+      if (!res.ok) throw new Error("Die Datei konnte nicht geladen werden.");
+      const code = await res.text();
+      const pre = h("pre", { class: "code", tabindex: "0" }); pre.textContent = code;
+      body.replaceChildren(
+        h("button", { type: "button", class: "secondary", text: "Zurück zur Liste", onclick: list }),
+        h("h3", { text: file }), pre,
+        h("button", { type: "button", class: "primary", text: "Datei kopieren", onclick: guard(async () => { await navigator.clipboard.writeText(code); toast("Kopiert"); }) }));
+      body.scrollTop = 0; slide(body, 1);
+    });
+    // Nach rechts wischen führt zurück zur Liste
+    swipeX(body, (dir) => { if (dir < 0 && body.querySelector(".code")) list(); }, "input, textarea, .code");
+    list();
   });
 }
 
@@ -510,6 +554,9 @@ function addSheet(mode = "text", prefill = "", auto = false) {
       result.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
+    const step = (dir) => { const next = modes[modes.findIndex((m) => m[0] === current) + dir]; if (next) setMode(next[0]); };
+    swipeX(seg, step);
+    swipeX(form, step);
     body.append(seg, form, result);
     setMode(mode);
     if (auto) form.requestSubmit();

@@ -4,6 +4,7 @@ import { store, CLOUD, INVITE, FUNCTIONS_URL, checkCredentials, shrinkPhoto, USE
 import { parseFood } from "./foods.js";
 import { startFx, celebrate, setPreview, getPreview } from "./fx.js";
 import { openAssistant } from "./assistant.js";
+import { canSpeak, germanVoices, chosenVoice, chooseVoice, speak } from "./voice.js";
 
 // Schutz gegen Einbetten in fremde Seiten (GitHub Pages erlaubt keine eigenen Sicherheits-Header)
 if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("frame"); }
@@ -297,6 +298,7 @@ function profileView() {
       row("share", "Zum Home-Bildschirm hinzufügen", installSheet),
       row("qr", "QR-Code zur Webseite", qrSheet),
       CLOUD ? null : row("spark", store.aiReady() ? "KI ist an" : "KI einschalten", aiSheet),
+      canSpeak ? row("speaker", "Stimme wählen", voiceSheet) : null,
       row("widget", "Widget einrichten", widgetSheet),
       row("code", "Quellcode ansehen", sourceSheet),
       row("lock", "Abmelden", guard(logout)),
@@ -390,7 +392,7 @@ function aiSheet() {
 }
 
 // Zeigt die Dateien der Webseite. Deine Daten und Schlüssel stehen nicht darin.
-const SOURCES = ["index.html", "styles.css", "config.js", "js/app.js", "js/ui.js", "js/store.js", "js/ai.js", "js/assistant.js", "js/foods.js", "js/fx.js", "js/icons.js", "sw.js", "manifest.webmanifest",
+const SOURCES = ["index.html", "styles.css", "config.js", "js/app.js", "js/ui.js", "js/store.js", "js/ai.js", "js/brain.js", "js/voice.js", "js/assistant.js", "js/foods.js", "js/fx.js", "js/icons.js", "sw.js", "manifest.webmanifest",
   "widget/happen-widget.js", "supabase/setup.sql", "supabase/functions/account/index.ts", "supabase/functions/analyze/index.ts", "supabase/functions/widget/index.ts"];
 
 function sourceSheet() {
@@ -413,6 +415,19 @@ function sourceSheet() {
     // Nach rechts wischen führt zurück zur Liste
     swipeX(body, (dir) => { if (dir < 0 && body.querySelector(".code")) list(); }, "input, textarea, .code");
     list();
+  });
+}
+
+function voiceSheet() {
+  sheet("Stimme", (body) => {
+    const draw = () => {
+      const all = germanVoices(), current = chosenVoice();
+      body.replaceChildren(
+        h("p", { class: "fine", text: "Die echte Siri-Stimme gibt Apple Webseiten nicht. Hier stehen die deutschen Stimmen, die dein Gerät freigibt. Tippe eine an, um sie zu hören." }),
+        all.length ? h("div", { class: "files" }, all.map((v) => h("button", { type: "button", class: "menu", "aria-pressed": String(v.voiceURI === current?.voiceURI), onclick: () => { chooseVoice(v.voiceURI); speak("Hallo, so klinge ich.", true); draw(); } }, icon(v.voiceURI === current?.voiceURI ? "check" : "speaker"), h("span", { text: v.name }))))
+          : h("button", { type: "button", class: "secondary", text: "Stimmen laden", onclick: () => { speak("Hallo", true); setTimeout(draw, 500); } }));
+    };
+    draw();
   });
 }
 
@@ -566,7 +581,8 @@ function addSheet(mode = "text", prefill = "", auto = false) {
 const assistantContext = {
   icon,
   aiReady: () => store.aiReady(),
-  ask: (q, c) => store.ask(q, c),
+  ask: (...a) => store.ask(...a),
+  meal: () => mealNow(),
   yesterday: () => { const d = shift(key(new Date()), -1); return store.list(d, d); },
   today: () => ({ goal, total: sum(entries), entries }),
   setGoal: async (v) => { const g = await saveGoal(v); render(); return g; },

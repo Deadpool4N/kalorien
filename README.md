@@ -36,6 +36,12 @@ Konten aus dem Gerätemodus werden nicht übernommen; lege online ein neues an.
 Unter **Profil → KI einschalten** einen eigenen Gemini-Schlüssel einfügen. Dann beantwortet der Assistent Fragen und erkennt Essen auf Fotos. TikTok-Links liest nur der Online-Modus.
 Hast du die Function `analyze` schon angelegt, spiele die neue Version ein.
 
+## Assistent
+
+Ohne KI-Schlüssel: dein Tag, Essensideen, Rezepte, Rechnen, Uhrzeit, Wetter (Open-Meteo, Suchbegriff Ort) und Nachschlagen (Wikipedia). Ortsname und Suchbegriff gehen dabei an diese Dienste.
+Mit KI-Schlüssel: freie Fragen mit dem schnellen Modell; bei Rezepten wird die Google-Suche versucht (in der Gratis-Stufe oft gesperrt).
+Die Siri-Stimme ist für Webseiten nicht verfügbar; die Stimme wählst du im Profil.
+
 ## Widget
 
 iOS erlaubt Webseiten keine eigenen Widgets. Deshalb: kostenlose App **Scriptable** laden, in Happen unter

@@ -109,7 +109,7 @@ function localStore() {
     aiReady: () => Boolean(data?.aiKey),
     async setAiKey(k) { data.aiKey = k; await save(); },
     async analyze(input) { return data.aiKey ? estimateGemini(data.aiKey, input) : null; },
-    async ask(question, context) { return askGemini(data.aiKey, question, context); },
+    async ask(question, context, history, search) { return askGemini(data.aiKey, question, context, history, search); },
     async widgetToken() { throw new Error("Das Widget braucht die Online-Konten (README, Schritt 2)."); },
   };
 }
@@ -183,7 +183,7 @@ function cloudStore() {
     },
     aiReady: () => true,
     async analyze(input) { return fn("analyze", input); },
-    async ask(question, context) { return (await fn("analyze", { question, context })).answer; },
+    async ask(question, context, history, search) { return fn("analyze", { question, context, history, search }); },
     async widgetToken() {
       const token = randomHex(32);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));

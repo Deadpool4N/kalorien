@@ -36,11 +36,12 @@ export function icon(name, cls = "") {
 }
 
 // App-Zeichen: ein Teller, aus dem ein Happen fehlt.
-export function logo() {
+export function logo(year) {
   const t = document.createElement("template");
   t.innerHTML = `<svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
   <path fill="#ffb02e" d="M50 8a42 42 0 1 0 42 42c-6 1-11-2-12-7-7 1-12-4-11-10-7 0-11-5-9-12-5-2-9-7-10-13z"/>
   <circle cx="47" cy="54" r="23" fill="none" stroke="#fff7e8" stroke-width="6"/>
-  <circle cx="47" cy="54" r="8" fill="#e8456b"/></svg>`;
+  <circle cx="47" cy="54" r="8" fill="#e8456b"/>
+  ${year ? '<rect x="12" y="70" width="76" height="28" rx="14" fill="#e8456b" stroke="#fff7e8" stroke-width="3"/><text x="50" y="91" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" font-size="21" fill="#fff">2027</text>' : ""}</svg>`;
   return t.content.firstChild;
 }

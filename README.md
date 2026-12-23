@@ -42,6 +42,10 @@ Ohne KI-Schlüssel: dein Tag, Essensideen, Rezepte, Rechnen, Uhrzeit, Wetter (Op
 Mit KI-Schlüssel: freie Fragen mit dem schnellen Modell; bei Rezepten wird die Google-Suche versucht (in der Gratis-Stufe oft gesperrt).
 Die Siri-Stimme ist für Webseiten nicht verfügbar; die Stimme wählst du im Profil.
 
+## Aussehen
+
+Profil → Aussehen: **Blau** (normal), **Dunkel**, **Weiß**. Das Icon auf dem iPhone-Home-Bildschirm ändert sich nicht von selbst; das 2027-Icon bekommt, wer die Seite ab 2027 neu hinzufügt. Achtung: Wer die App vom Home-Bildschirm löscht, verliert im Gerätemodus seine Daten.
+
 ## Widget
 
 iOS erlaubt Webseiten keine eigenen Widgets. Deshalb: kostenlose App **Scriptable** laden, in Happen unter
@@ -70,6 +74,6 @@ Gelesen werden die **Beschreibung und das Vorschaubild**, nicht das Video selbst
 | bis 31.12.2026 | Winter mit Schnee |
 | 1.1.2027, 0–3 Uhr | Feuerwerk und große 2027 |
 | 1.1.2027, 3–24 Uhr | Feuerwerk |
-| ab 2.1.2027 | Normal (helles Pastell) |
+| ab 2.1.2027 | Ohne Effekte, neues 2027-Icon |
 
 Zum Anschauen vorab: **Profil → Design-Vorschau**.

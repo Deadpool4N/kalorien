@@ -2,7 +2,7 @@ import { h, iconButton, sheet, closeAllSheets, swipeRow, swipeX, playful, toast,
 import { icon, logo } from "./icons.js";
 import { store, CLOUD, INVITE, FUNCTIONS_URL, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
 import { parseFood } from "./foods.js";
-import { startFx, celebrate, setPreview, getPreview } from "./fx.js";
+import { startFx, celebrate, setPreview, getPreview, setTheme, getTheme, newIcon } from "./fx.js";
 import { openAssistant } from "./assistant.js";
 import { canSpeak, germanVoices, chosenVoice, chooseVoice, speak } from "./voice.js";
 
@@ -68,7 +68,7 @@ function authView() {
   swipeX(seg, (dir) => mode(dir > 0));
   root.className = "auth";
   root.replaceChildren(
-    h("div", { class: "auth-hero" }, logo(), h("h1", { text: "Happen" }), h("p", { text: "Sag, was auf dem Teller liegt. Happen zählt mit." })),
+    h("div", { class: "auth-hero" }, logo(newIcon()), h("h1", { text: "Happen" }), h("p", { text: "Sag, was auf dem Teller liegt. Happen zählt mit." })),
     h("div", { class: "glass auth-card" }, seg, form),
     h("button", { type: "button", class: "secondary", text: "QR-Code anzeigen", onclick: qrSheet }),
     CLOUD ? null : h("p", { class: "fine center", text: "Gerätemodus: Dein Konto und deine Daten bleiben verschlüsselt auf diesem Gerät." }),
@@ -289,11 +289,13 @@ function profileView() {
   const row = (ic, label, onclick, cls = "") => h("button", { type: "button", class: `menu ${cls}`, onclick }, icon(ic), h("span", { text: label }), icon("right", "chev"));
   const seasons = [["", "Automatisch"], ["winter", "Winter"], ["midnight", "0 Uhr"], ["normal", "Normal"]];
   const chips = h("div", { class: "chips" }, seasons.map(([id, label]) => h("button", { type: "button", text: label, "aria-pressed": String(getPreview() === id), onclick: () => { setPreview(id); render(); } })));
+  const themes = h("div", { class: "chips themes" }, [["dark", "Dunkel"], ["", "Blau"], ["white", "Weiß"]].map(([id, label]) => h("button", { type: "button", text: label, "aria-pressed": String(getTheme() === id), onclick: () => { setTheme(id); render(); } })));
   els.view.replaceChildren(
     h("header", { class: "top solo" }, h("div", {}, h("h1", { text: user }), h("p", { text: CLOUD ? "Online-Konto" : "Konto auf diesem Gerät" }))),
     h("div", { class: "glass block" }, h("h3", { text: "Tagesziel" }),
       h("div", { class: "stepper" }, iconButton("minus", "Ziel senken", step(-50)), value, iconButton("plus", "Ziel erhöhen", step(50))),
       h("p", { class: "fine", text: "Wie viel du brauchst, hängt von Alter, Größe und Bewegung ab. Im Zweifel frag eine Ärztin oder einen Arzt." })),
+    h("div", { class: "glass block" }, h("h3", { text: "Aussehen" }), themes),
     h("div", { class: "glass menu-list" },
       row("share", "Zum Home-Bildschirm hinzufügen", installSheet),
       row("qr", "QR-Code zur Webseite", qrSheet),
@@ -302,8 +304,8 @@ function profileView() {
       row("widget", "Widget einrichten", widgetSheet),
       row("lock", "Abmelden", guard(logout)),
       row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
-    h("div", { class: "glass block" }, h("h3", { text: "Design-Vorschau" }), chips,
-      h("p", { class: "fine", text: "Automatisch: Winter bis Silvester, um 0 Uhr Feuerwerk mit 2027 bis 3 Uhr, Feuerwerk bis Mitternacht danach, ab 2. Januar normal." })),
+    h("div", { class: "glass block" }, h("h3", { text: "Jahreszeit ansehen" }), chips,
+      h("p", { class: "fine", text: "Automatisch: Winter bis Silvester, um 0 Uhr Feuerwerk mit 2027 bis 3 Uhr, Feuerwerk bis Mitternacht danach, ab 2. Januar ohne Effekte. Ab 2027 gibt es ein neues App-Zeichen." })),
   );
 }
 
@@ -351,7 +353,7 @@ function qrCanvas(link) {
     g.fillStyle = "#fff"; box(at - pad, s + pad * 2, s * 0.28); g.fill();
     g.save(); box(at, s, s * 0.22); g.clip(); g.drawImage(img, at, at, s, s); g.restore();
   };
-  img.src = "icons/icon-192.png";
+  img.src = newIcon() ? "icons/icon-192-2027.png" : "icons/icon-192.png";
   return c;
 }
 

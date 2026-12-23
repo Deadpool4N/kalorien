@@ -10,6 +10,30 @@ export function seasonAt(t = Date.now()) {
   return "normal";
 }
 
+// Aussehen: "" = Blau (normal), "dark" oder "white"
+const THEMES = { "": "#0e1b36", dark: "#000000", white: "#ffffff" };
+let theme = "";
+try { theme = localStorage.getItem("happen-theme") || ""; } catch {}
+if (!(theme in THEMES)) theme = "";
+export const getTheme = () => theme;
+export function setTheme(t) {
+  theme = t;
+  try { localStorage.setItem("happen-theme", t); } catch {}
+  applyTheme();
+}
+function applyTheme() {
+  if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
+  document.querySelector('meta[name="theme-color"]').content = THEMES[theme];
+}
+
+// Ab 2027 ein neues App-Zeichen (gilt beim nächsten "Zum Home-Bildschirm")
+export const newIcon = () => document.documentElement.dataset.season !== "winter";
+function headIcons() {
+  if (Date.now() < NEW_YEAR) return;
+  document.querySelector('link[rel="apple-touch-icon"]').href = "icons/apple-touch-icon-2027.png";
+  document.querySelector('link[rel="manifest"]').href = "manifest-2027.webmanifest";
+}
+
 let preview = "";
 export function setPreview(s) { preview = s; apply(); }
 export const getPreview = () => preview;
@@ -37,8 +61,7 @@ function apply() {
   if (s === season) return;
   season = s;
   document.documentElement.dataset.season = s;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  meta.content = s === "normal" ? "#dcebff" : "#0e1b36";
+  headIcons();
   sparks = []; rockets = [];
   flakes = []; if (s === "winter") makeFlakes();
   const year = document.getElementById("year");
@@ -65,7 +88,7 @@ function frame(now) {
   if (still.matches) return;
 
   if (season === "winter") {
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = theme === "white" ? "#9dbbf0" : "#fff";
     for (const f of flakes) {
       f.s += dt; f.y += (14 + f.r * 13) * dt; f.x += Math.sin(f.s) * 12 * dt;
       if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
@@ -97,7 +120,7 @@ function frame(now) {
 }
 
 export function startFx() {
-  resize(); apply();
+  resize(); applyTheme(); apply();
   setInterval(apply, 500); // schaltet punktgenau um 0:00 um
   requestAnimationFrame(frame);
 }

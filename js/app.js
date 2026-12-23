@@ -300,7 +300,6 @@ function profileView() {
       CLOUD ? null : row("spark", store.aiReady() ? "KI ist an" : "KI einschalten", aiSheet),
       canSpeak ? row("speaker", "Stimme wählen", voiceSheet) : null,
       row("widget", "Widget einrichten", widgetSheet),
-      row("code", "Quellcode ansehen", sourceSheet),
       row("lock", "Abmelden", guard(logout)),
       row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
     h("div", { class: "glass block" }, h("h3", { text: "Design-Vorschau" }), chips,
@@ -388,33 +387,6 @@ function aiSheet() {
       }) }),
       store.aiReady() ? h("button", { type: "button", class: "secondary danger", text: "Schlüssel entfernen", onclick: guard(async () => { await store.setAiKey(""); done("KI ist aus"); }) }) : "",
       h("p", { class: "fine", text: "Der Schlüssel bleibt verschlüsselt auf diesem Gerät. Fragen, Texte, Fotos und deine Tageswerte gehen an Google und dürfen in der Gratis-Stufe zur Verbesserung genutzt werden. Laut Google ist die Gemini-API ab 18 Jahren." }));
-  });
-}
-
-// Zeigt die Dateien der Webseite. Deine Daten und Schlüssel stehen nicht darin.
-const SOURCES = ["index.html", "styles.css", "config.js", "js/app.js", "js/ui.js", "js/store.js", "js/ai.js", "js/brain.js", "js/voice.js", "js/assistant.js", "js/foods.js", "js/fx.js", "js/icons.js", "sw.js", "manifest.webmanifest",
-  "widget/happen-widget.js", "supabase/setup.sql", "supabase/functions/account/index.ts", "supabase/functions/analyze/index.ts", "supabase/functions/widget/index.ts"];
-
-function sourceSheet() {
-  sheet("Quellcode", (body) => {
-    const list = () => {
-      body.replaceChildren(h("div", { class: "files" }, SOURCES.map((f) => h("button", { type: "button", class: "menu", onclick: () => show(f) }, icon("code"), h("span", { text: f }), icon("right", "chev")))));
-      body.scrollTop = 0;
-    };
-    const show = guard(async (file) => {
-      const res = await fetch(file);
-      if (!res.ok) throw new Error("Die Datei konnte nicht geladen werden.");
-      const code = await res.text();
-      const pre = h("pre", { class: "code", tabindex: "0" }); pre.textContent = code;
-      body.replaceChildren(
-        h("button", { type: "button", class: "secondary", text: "Zurück zur Liste", onclick: list }),
-        h("h3", { text: file }), pre,
-        h("button", { type: "button", class: "primary", text: "Datei kopieren", onclick: guard(async () => { await navigator.clipboard.writeText(code); toast("Kopiert"); }) }));
-      body.scrollTop = 0; slide(body, 1);
-    });
-    // Nach rechts wischen führt zurück zur Liste
-    swipeX(body, (dir) => { if (dir < 0 && body.querySelector(".code")) list(); }, "input, textarea, .code");
-    list();
   });
 }
 

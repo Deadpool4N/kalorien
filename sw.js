@@ -1,6 +1,6 @@
 // Offline-Speicher nur für die App-Dateien. Deine Daten und API-Antworten werden nie hier abgelegt.
-const CACHE = "happen-v1";
-const FILES = ["./", "index.html", "styles.css", "config.js", "vendor/supabase.js", "js/app.js", "js/ui.js", "js/icons.js", "js/foods.js", "js/store.js", "js/fx.js", "js/assistant.js", "manifest.webmanifest", "icons/apple-touch-icon.png"];
+const CACHE = "happen-v2";
+const FILES = ["./", "index.html", "styles.css", "config.js", "vendor/supabase.js", "vendor/qrcode.js", "js/app.js", "js/ui.js", "js/icons.js", "js/foods.js", "js/store.js", "js/fx.js", "js/assistant.js", "manifest.webmanifest", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

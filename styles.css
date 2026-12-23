@@ -184,6 +184,7 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 .own { display: flex; gap: 8px; align-items: center; }
 .servings { display: flex; align-items: center; gap: 10px; font-size: 14px; } .servings input[type="number"] { width: 76px; flex: none; text-align: center; }
 .notice { background: rgba(255,176,46,.2); border-radius: 16px; padding: 12px 14px; font-size: 14px; }
+.qr { width: min(300px, 100%); height: auto; align-self: center; border-radius: 24px; box-shadow: 0 18px 34px -18px rgba(5,10,40,.6); }
 .steps { padding-left: 22px; display: grid; gap: 8px; }
 
 /* Assistent */

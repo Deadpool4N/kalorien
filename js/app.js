@@ -278,6 +278,7 @@ function profileView() {
       h("p", { class: "fine", text: "Wie viel du brauchst, hängt von Alter, Größe und Bewegung ab. Im Zweifel frag eine Ärztin oder einen Arzt." })),
     h("div", { class: "glass menu-list" },
       row("share", "Zum Home-Bildschirm hinzufügen", installSheet),
+      row("qr", "QR-Code zur Webseite", qrSheet),
       row("widget", "Widget einrichten", widgetSheet),
       row("lock", "Abmelden", guard(logout)),
       row("trash", "Konto und alle Daten löschen", deleteSheet, "danger")),
@@ -310,6 +311,43 @@ function installSheet() {
       h("li", {}, "Tippe auf Teilen ", icon("share", "inline"), " (ggf. erst auf die drei Punkte)."),
       h("li", {}, "Wähle „Zum Home-Bildschirm“ und tippe auf „Hinzufügen“.")),
     h("p", { class: "fine", text: "Danach startet Happen mit eigenem Icon im Vollbild." })));
+}
+
+// QR-Code wird direkt im Gerät erzeugt, mit dem App-Icon in der Mitte.
+function qrCanvas(link) {
+  const qr = window.qrcode(0, "H"); // höchste Fehlerkorrektur, damit das Logo nicht stört
+  qr.addData(link); qr.make();
+  const n = qr.getModuleCount(), quiet = 4, cell = Math.floor(960 / (n + quiet * 2)), size = cell * (n + quiet * 2);
+  const c = h("canvas", { class: "qr", role: "img", "aria-label": `QR-Code für ${link}` });
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+  g.fillStyle = "#0e1b36";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x + quiet) * cell, (y + quiet) * cell, cell, cell);
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.round(n * cell * 0.22), at = (size - s) / 2, pad = cell;
+    const box = (x, w, r) => { g.beginPath(); g.moveTo(x + r, x); g.arcTo(x + w, x, x + w, x + w, r); g.arcTo(x + w, x + w, x, x + w, r); g.arcTo(x, x + w, x, x, r); g.arcTo(x, x, x + w, x, r); g.closePath(); };
+    g.fillStyle = "#fff"; box(at - pad, s + pad * 2, s * 0.28); g.fill();
+    g.save(); box(at, s, s * 0.22); g.clip(); g.drawImage(img, at, at, s, s); g.restore();
+  };
+  img.src = "icons/icon-192.png";
+  return c;
+}
+
+function qrSheet() {
+  const link = location.href.split(/[?#]/)[0].replace(/index\.html$/, "");
+  sheet("QR-Code", (body) => {
+    const code = qrCanvas(link);
+    body.append(code,
+      h("p", { class: "center", text: "Mit der Kamera scannen, um Happen zu öffnen." }),
+      h("p", { class: "fine center", text: link }),
+      h("button", { type: "button", class: "primary", text: "Link teilen", onclick: guard(async () => {
+        if (navigator.share) await navigator.share({ title: "Happen", url: link }).catch(() => {});
+        else { await navigator.clipboard.writeText(link); toast("Link kopiert"); }
+      }) }));
+    pop(code);
+  });
 }
 
 function widgetSheet() {

@@ -18,7 +18,7 @@ Essen als Text erkennt die eingebaute Tabelle (Richtwerte).
 1. Auf supabase.com ein kostenloses Projekt anlegen (Region Frankfurt).
 2. **SQL Editor**: den ganzen Inhalt von `supabase/setup.sql` einfügen und ausführen.
 3. **Authentication → Sign In / Providers**: "Allow new users to sign up" **ausschalten** (Konten legt nur die Function an). Der Anbieter "Email" bleibt an.
-4. **Edge Functions → Deploy a new function → Via Editor**: drei Functions mit genau diesen Namen anlegen und den Code aus `supabase/functions/<name>/index.ts` einfügen: `account`, `analyze`, `widget`. Bei allen dreien **"Verify JWT" ausschalten** (die Anmeldung prüft der Code selbst).
+4. **Edge Functions → Deploy a new function → Via Editor**: zwei Functions mit genau diesen Namen anlegen und den Code aus `supabase/functions/<name>/index.ts` einfügen: `account`, `analyze`. Bei beiden **"Verify JWT" ausschalten** (die Anmeldung prüft der Code selbst).
 5. Einen Gemini-API-Schlüssel auf aistudio.google.com erstellen.
 6. **Edge Functions → Secrets**:
    - `GEMINI_API_KEY` = dein Schlüssel
@@ -50,7 +50,7 @@ Profil → Aussehen: **Blau** (normal), **Dunkel**, **Weiß**. Das Icon auf dem 
 
 Profil → **Widgets und eigenes Design**: Kalorienuhr, Heute gegessen, Essenstipp, KI sprechen; Stile Blau, Dunkel, Weiß, Weihnachten, 2027 oder eigene Farben.
 Dafür die kostenlose App **Scriptable**: „Widget holen“ tippen und die Datei `Happen.scriptable` mit Scriptable öffnen. Eine Webseite kann keine eigenen iOS-Widgets anlegen; auf den Home-Bildschirm legt man das Widget selbst. Mit Online-Konto aktualisieren sich die Widgets selbst, im Gerätemodus über den Knopf "Zahlen ans Widget senden".
-Nach Änderungen an der Function `widget` diese neu einspielen.
+Mit Online-Konto sind die Widgets zuerst gesperrt: auf ein Widget tippen und in Scriptable einmal mit dem Happen-Konto anmelden. Das Passwort wird nicht gespeichert. Im Gerätemodus gibt es keine Sperre.
 
 ## Sicherheit
 

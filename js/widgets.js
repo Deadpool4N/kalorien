@@ -58,7 +58,7 @@ export function drawPreview(canvas, cfg, info) {
   }
 }
 
-// info = { goal, eaten, meals }, extra = { cloud, url, token() }
+// info = { goal, eaten, meals }, extra = { cloud, url, key } (öffentliche Supabase-Angaben)
 export function widgetStudio(info, extra) {
   const cfg = load();
   sheet("Widgets", (body) => {
@@ -85,8 +85,7 @@ export function widgetStudio(info, extra) {
     template.catch(() => {});
     const getFile = async () => {
       try {
-        const token = extra.cloud ? await extra.token() : "";
-        const config = { type: cfg.type, style: cfg.style, custom: cfg.custom, app: location.href.split(/[?#]/)[0], url: extra.cloud ? extra.url : "", token };
+        const config = { type: cfg.type, style: cfg.style, custom: cfg.custom, app: location.href.split(/[?#]/)[0], url: extra.cloud ? extra.url : "", key: extra.cloud ? extra.key : "" };
         const script = (await template).replace("__CONFIG__", () => JSON.stringify(config));
         const json = JSON.stringify({ always_run_in_app: false, icon: { color: "orange", glyph: "utensils" }, name: "Happen", script, share_sheet_inputs: [] });
         const file = new File([json], "Happen.scriptable", { type: "text/plain" });
@@ -106,14 +105,14 @@ export function widgetStudio(info, extra) {
 
     body.append(canvas, chips(TYPES, "type", "Widget"), h("h3", { text: "Stil" }), chips(LOOKS, "style", "Stil"), designer,
       h("button", { type: "button", class: "primary", text: "Widget holen", onclick: getFile }),
-      h("button", { type: "button", class: "secondary", text: "Heutige Zahlen ans Widget senden", onclick: send }),
+      extra.cloud ? null : h("button", { type: "button", class: "secondary", text: "Heutige Zahlen ans Widget senden", onclick: send }),
       h("ol", { class: "steps" },
         h("li", { text: "Lade die kostenlose App „Scriptable“ aus dem App Store." }),
         h("li", { text: "Tippe oben auf „Widget holen“ und wähle im Teilen-Menü „Scriptable“." }),
         h("li", { text: "Fehlt Scriptable dort: „In Dateien sichern“, dann die Datei in „Dateien“ antippen oder mit Scriptable teilen." }),
         h("li", { text: "Home-Bildschirm lange drücken, „Scriptable“ als Widget hinzufügen, Skript „Happen“ wählen. „When Interacting“ so lassen, wie es ist." })),
       h("p", { class: "fine", text: "Mehrere Widgets: Trag im Widget unter „Parameter“ uhr, heute, tipp oder ki ein, dahinter wahlweise blau, dunkel, weiss, weihnachten, 2027, eigenes oder auto." }),
-      h("p", { class: "fine", text: extra.cloud ? "Die Datei enthält deinen Widget-Schlüssel. Gib ihn nicht weiter. Jedes neue Holen macht den alten ungültig." : "Ohne Online-Konto holt sich das Widget die Zahlen nicht selbst. Tippe nach dem Eintragen auf „Zahlen ans Widget senden“." }));
+      h("p", { class: "fine", text: extra.cloud ? "Deine Widgets sind zuerst gesperrt. Tippe auf eins und melde dich einmal mit deinem Happen-Konto an." : "Ohne Online-Konto holt sich das Widget die Zahlen nicht selbst. Tippe nach dem Eintragen auf „Zahlen ans Widget senden“." }));
     update(); pop(canvas);
   });
 }

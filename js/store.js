@@ -5,7 +5,6 @@ import { askGemini, estimateGemini } from "./ai.js";
 const CFG = window.HAPPEN_CONFIG || {};
 export const CLOUD = Boolean(CFG.SUPABASE_URL && CFG.SUPABASE_PUBLISHABLE_KEY);
 export const INVITE = CLOUD && CFG.INVITE_REQUIRED === true;
-export const FUNCTIONS_URL = CLOUD ? `${CFG.SUPABASE_URL.replace(/\/$/, "")}/functions/v1` : "";
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 export const PASSWORD_MIN = 10;
@@ -19,7 +18,6 @@ export function checkCredentials(username, password) {
   return "";
 }
 
-const randomHex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /* ---------- Gerätemodus ---------- */
 function idb() {
@@ -110,7 +108,6 @@ function localStore() {
     async setAiKey(k) { data.aiKey = k; await save(); },
     async analyze(input) { return data.aiKey ? estimateGemini(data.aiKey, input) : null; },
     async ask(question, context, history, search) { return askGemini(data.aiKey, question, context, history, search); },
-    async widgetToken() { throw new Error("Das Widget braucht die Online-Konten (README, Schritt 2)."); },
   };
 }
 
@@ -184,13 +181,6 @@ function cloudStore() {
     aiReady: () => true,
     async analyze(input) { return fn("analyze", input); },
     async ask(question, context, history, search) { return fn("analyze", { question, context, history, search }); },
-    async widgetToken() {
-      const token = randomHex(32);
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-      const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-      must(await sb.from("widget_tokens").upsert({ user_id: uid, token_hash: hash }));
-      return token;
-    },
   };
 }
 

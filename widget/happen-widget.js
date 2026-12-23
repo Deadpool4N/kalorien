@@ -1,11 +1,12 @@
 // Happen-Widgets für die App "Scriptable". Das Skript muss "Happen" heißen.
 // Feld "Parameter" im Widget (optional): uhr, heute, tipp oder ki, dazu ein Stil: blau, dunkel, weiss, weihnachten, 2027, eigenes, auto
-// Diesen Code nicht weitergeben, wenn unten ein Schlüssel (token) steht.
+// Mit Online-Konto sind die Widgets gesperrt, bis du dich einmal anmeldest. Das Passwort wird nicht gespeichert.
 const CFG = __CONFIG__;
 
 const now = new Date();
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-const STORE = "happen-data", KEY = "happen-gemini";
+const STORE = "happen-data", KEY = "happen-gemini", SESSION = "happen-session";
+const CLOUD = Boolean(CFG.url);
 
 const STYLES = {
   blau: { a: "#0e1b36", b: "#2a4585", text: "#ffffff", accent: "#ffb02e" },
@@ -20,25 +21,90 @@ function readData() {
 }
 // Die App schickt die Tageszahlen per Link: scriptable:///run/Happen?data=...
 const query = args.queryParameters || {};
-if (query.data) {
+if (query.data && !CLOUD) {
   try {
     const d = JSON.parse(query.data);
     Keychain.set(STORE, JSON.stringify({ day: String(d.day), goal: Number(d.goal) || 2000, eaten: Number(d.eaten) || 0, meals: (d.meals || []).slice(0, 8) }));
   } catch (e) {}
 }
 
+// Anmeldung beim Online-Konto. Gespeichert werden nur die Sitzungsschlüssel im Schlüsselbund.
+async function call(path, token, body) {
+  const req = new Request(CFG.url + path);
+  req.headers = { apikey: CFG.key, "content-type": "application/json" };
+  if (token) req.headers = { ...req.headers, authorization: `Bearer ${token}` };
+  req.timeoutInterval = 20;
+  if (body) { req.method = "POST"; req.body = JSON.stringify(body); }
+  const json = await req.loadJSON();
+  return { status: req.response.statusCode, json };
+}
+function session() {
+  try { return Keychain.contains(SESSION) ? JSON.parse(Keychain.get(SESSION)) : null; } catch (e) { return null; }
+}
+function keep(j) {
+  const s = { access: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000 };
+  Keychain.set(SESSION, JSON.stringify(s));
+  return s;
+}
+function signOut() {
+  for (const k of [SESSION, STORE]) if (Keychain.contains(k)) Keychain.remove(k);
+}
+async function fetchDay() {
+  let s = session();
+  if (Date.now() >= s.until) {
+    const r = await call("/auth/v1/token?grant_type=refresh_token", "", { refresh_token: s.refresh });
+    if (r.status === 400 || r.status === 401 || r.status === 403) return signOut();
+    if (r.status !== 200) return;
+    s = keep(r.json);
+  }
+  const [p, e] = await Promise.all([
+    call("/rest/v1/profiles?select=goal", s.access),
+    call(`/rest/v1/entries?select=title,kcal&day=eq.${today}&order=created_at`, s.access),
+  ]);
+  if (p.status !== 200 || e.status !== 200 || !p.json.length) return;
+  const eaten = e.json.reduce((sum, m) => sum + m.kcal, 0);
+  Keychain.set(STORE, JSON.stringify({ day: today, goal: p.json[0].goal, eaten, meals: e.json.slice(-8) }));
+}
+
 async function loadData() {
-  if (CFG.token) {
-    try {
-      const req = new Request(`${CFG.url}?day=${today}`);
-      req.headers = { "x-widget-token": CFG.token };
-      const json = await req.loadJSON();
-      if (json.goal) { Keychain.set(STORE, JSON.stringify({ day: today, goal: json.goal, eaten: json.eaten, meals: json.meals || [] })); }
-    } catch (e) {}
+  if (CLOUD && session()) {
+    try { await fetchDay(); } catch (e) {}
   }
   const d = readData() || { goal: 2000, eaten: 0, meals: [], day: today };
   if (d.day !== today) { d.eaten = 0; d.meals = []; }
+  d.locked = CLOUD && !session();
   return d;
+}
+
+async function signIn() {
+  const a = new Alert();
+  a.title = "Bei Happen anmelden";
+  a.message = "Dein Passwort wird nicht gespeichert.";
+  a.addTextField("Benutzername");
+  a.addSecureTextField("Passwort");
+  a.addAction("Anmelden"); a.addCancelAction("Abbrechen");
+  if ((await a.presentAlert()) !== 0) return;
+  const name = a.textFieldValue(0).trim().toLowerCase();
+  try {
+    const r = await call("/auth/v1/token?grant_type=password", "", { email: `${name}@happen.invalid`, password: a.textFieldValue(1) });
+    if (r.status !== 200) return tell("Anmeldung fehlgeschlagen", r.status === 429 ? "Zu viele Versuche. Warte kurz." : "Benutzername oder Passwort stimmt nicht.");
+    keep(r.json);
+    await fetchDay();
+    await tell("Entsperrt", "Die Widgets zeigen deine Zahlen beim nächsten Neuladen.");
+  } catch (e) {
+    await tell("Keine Verbindung", "Prüfe dein Internet und versuch es noch einmal.");
+  }
+}
+
+async function menu() {
+  const a = new Alert();
+  a.title = "Happen-Widget";
+  a.addAction("App öffnen");
+  a.addDestructiveAction("Widgets sperren und abmelden");
+  a.addCancelAction("Fertig");
+  const choice = await a.presentAlert();
+  if (choice === 0) Safari.open(CFG.app);
+  if (choice === 1) { signOut(); await tell("Gesperrt", "Zum Entsperren auf ein Widget tippen."); }
 }
 
 const words = String(args.widgetParameter || query.w || "").toLowerCase().split(/[\s,]+/);
@@ -112,7 +178,14 @@ function build(d, family) {
   const head = text(w, style.badge ? `${title} ${style.badge}` : title, Font.boldRoundedSystemFont(13));
   head.textColor = accent;
   w.addSpacer(4);
-  if (type === "uhr") {
+  if (d.locked) {
+    w.url = `scriptable:///run/${encodeURIComponent(Script.name())}?do=login`;
+    w.addSpacer();
+    const lock = w.addImage(SFSymbol.named("lock.fill").image);
+    lock.tintColor = accent; lock.imageSize = new Size(44, 44); lock.centerAlignImage();
+    w.addSpacer();
+    text(w, "Gesperrt. Antippen zum Anmelden", Font.mediumSystemFont(12), 0.75).centerAlignText();
+  } else if (type === "uhr") {
     const img = w.addImage(ring(d));
     img.centerAlignImage();
   } else if (type === "heute") {
@@ -198,12 +271,16 @@ async function talk(d) {
 const data = await loadData();
 if (config.runsInWidget) {
   Script.setWidget(build(data, config.widgetFamily || "small"));
+} else if (data.locked) {
+  await signIn();
 } else if (query.do === "ki") {
   await talk(data);
-} else if (query.data) {
+} else if (query.data && !CLOUD) {
   await tell("Widget aktualisiert", `${data.eaten} von ${data.goal} kcal. Die Widgets zeigen das beim nächsten Neuladen.`);
 } else if (query.do === "open") {
   Safari.open(CFG.app);
+} else if (CLOUD) {
+  await menu();
 } else {
   const w = build(data, type === "heute" ? "medium" : "small");
   if (type === "heute") await w.presentMedium(); else await w.presentSmall();

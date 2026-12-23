@@ -1,6 +1,6 @@
 import { h, iconButton, sheet, closeAllSheets, swipeRow, swipeX, playful, toast, countTo, pop, slide } from "./ui.js";
 import { icon, logo } from "./icons.js";
-import { store, CLOUD, INVITE, FUNCTIONS_URL, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
+import { store, CLOUD, INVITE, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
 import { parseFood } from "./foods.js";
 import { startFx, celebrate, setPreview, getPreview, setTheme, getTheme, newIcon } from "./fx.js";
 import { widgetStudio } from "./widgets.js";
@@ -428,7 +428,7 @@ function voiceSheet() {
 function widgetSheet() {
   const todays = week.filter((e) => e.day === key(new Date()));
   widgetStudio({ day: key(new Date()), goal, eaten: sum(todays), meals: todays.map((e) => ({ title: e.title.slice(0, 40), kcal: e.kcal })) },
-    { cloud: CLOUD, url: `${FUNCTIONS_URL}/widget`, token: () => store.widgetToken() });
+    { cloud: CLOUD, url: (window.HAPPEN_CONFIG?.SUPABASE_URL ?? "").replace(/\/$/, ""), key: window.HAPPEN_CONFIG?.SUPABASE_PUBLISHABLE_KEY ?? "" });
 }
 
 /* ---------- Essen eintragen ---------- */

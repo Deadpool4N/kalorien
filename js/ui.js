@@ -1,3 +1,4 @@
+import { touched } from "./snow.js";
 // Bausteine: DOM, Feder-Animationen, Sheets mit Wischgeste, Wisch-Zeilen, Toast.
 import { icon } from "./icons.js";
 
@@ -91,7 +92,7 @@ export function swipeX(el, onSwipe, ignore = "input, textarea", target = el) {
     peak = Math.max(peak, Math.abs(dx));
     if (peak - Math.abs(dx) > 30) rubbed = true; // hin und her = Schnee wegreiben, nicht blättern
     if (!axis && Math.hypot(dx, dy) > 10) { axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
-    if (axis === "x") { target.style.transition = "none"; target.style.transform = `translateX(${dx * 0.4}px)`; }
+    if (axis === "x") { target.style.transition = "none"; target.style.transform = touched.snow ? "" : `translateX(${dx * 0.4}px)`; }
   });
   const end = (e) => {
     if (x0 === null) return;
@@ -99,7 +100,7 @@ export function swipeX(el, onSwipe, ignore = "input, textarea", target = el) {
     if (axis !== "x") return;
     target.style.transition = "transform .45s cubic-bezier(.22,1.2,.36,1)"; target.style.transform = "";
     swallowClick(el);
-    if (e.type === "pointerup" && !rubbed && (Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - t0) > 0.5))) onSwipe(dx < 0 ? 1 : -1);
+    if (e.type === "pointerup" && !rubbed && !touched.snow && (Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - t0) > 0.5))) onSwipe(dx < 0 ? 1 : -1);
   };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
@@ -174,13 +175,13 @@ export function swipeRow(content, onDelete) {
       axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
       if (axis === "x") { front.setPointerCapture(e.pointerId); front.classList.add("dragging"); }
     }
-    if (axis === "x") set(Math.min(0, base + dx));
+    if (axis === "x") set(touched.snow ? 0 : Math.min(0, base + dx));
   });
   const end = () => {
     if (x0 === null) return;
     x0 = null; front.classList.remove("dragging");
     if (axis !== "x") return;
-    if (x < -row.offsetWidth * 0.55) remove(); else set(x < -44 ? -84 : 0);
+    if (touched.snow) set(0); else if (x < -row.offsetWidth * 0.55) remove(); else set(x < -44 ? -84 : 0);
   };
   front.addEventListener("pointerup", end);
   front.addEventListener("pointercancel", end);

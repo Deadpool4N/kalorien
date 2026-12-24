@@ -1,4 +1,5 @@
 import { h, iconButton, sheet, closeAllSheets, swipeRow, swipeX, playful, toast, countTo, pop, slide } from "./ui.js";
+import { touched } from "./snow.js";
 import { icon, logo } from "./icons.js";
 import { store, CLOUD, INVITE, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
 import { parseFood } from "./foods.js";
@@ -240,20 +241,23 @@ const changeDay = guard(async (n) => {
 });
 
 function daySwipe(el) {
-  let x0 = null, y0 = 0, dx = 0, axis = "", peak = 0, rubbed = false;
-  el.addEventListener("pointerdown", (e) => { if (e.target.closest(".float")) return; x0 = e.clientX; y0 = e.clientY; dx = 0; axis = ""; peak = 0; rubbed = false; });
+  let x0 = null, y0 = 0, t0 = 0, dx = 0, axis = "", peak = 0, rubbed = false;
+  el.addEventListener("pointerdown", (e) => { if (e.target.closest(".float")) return; x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; dx = 0; axis = ""; peak = 0; rubbed = false; });
   el.addEventListener("pointermove", (e) => {
     if (x0 === null) return;
     dx = e.clientX - x0; const dy = e.clientY - y0;
     peak = Math.max(peak, Math.abs(dx));
     if (peak - Math.abs(dx) > 30) rubbed = true; // hin und her = Schnee wegreiben
     if (!axis && Math.hypot(dx, dy) > 8) { axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
-    if (axis === "x") { el.style.transition = "none"; el.style.translate = `${dx * 0.55}px 0`; }
+    // Bis 60 Pixel bewegt sich nichts, damit leichtes Wischen die Uhr nicht verwackelt
+    const pull = touched.snow || rubbed ? 0 : Math.sign(dx) * Math.max(0, Math.abs(dx) - 60);
+    if (axis === "x") { el.style.transition = pull ? "none" : ""; el.style.translate = pull ? `${pull * 0.6}px 0` : ""; }
   });
-  const end = () => {
+  const end = (e) => {
     if (x0 === null) return;
     x0 = null; el.style.transition = ""; el.style.translate = "";
-    if (axis === "x" && !rubbed && Math.abs(dx) > 70) changeDay(dx > 0 ? -1 : 1);
+    const fast = Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.4;
+    if (e.type === "pointerup" && axis === "x" && !rubbed && !touched.snow && Math.abs(dx) > 130 && fast) changeDay(dx > 0 ? -1 : 1);
   };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }

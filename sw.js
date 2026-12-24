@@ -1,5 +1,5 @@
 // Offline-Speicher nur für die App-Dateien. Deine Daten und API-Antworten werden nie hier abgelegt.
-const CACHE = "happen-v15";
+const CACHE = "happen-v16";
 const FILES = ["./", "index.html", "styles.css", "config.js", "vendor/supabase.js", "vendor/qrcode.js", "js/app.js", "js/ui.js", "js/icons.js", "js/foods.js", "js/store.js", "js/fx.js", "js/snow.js", "js/assistant.js", "js/ai.js", "js/brain.js", "js/voice.js", "js/widgets.js", "widget/happen-widget.js", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-192-2027.png", "icons/apple-touch-icon-2027.png", "manifest-2027.webmanifest", "icons/favicon-winter.png", "icons/favicon-party.png"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));

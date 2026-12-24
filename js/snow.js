@@ -8,9 +8,11 @@ ground.id = "snow-floor"; ground.setAttribute("aria-hidden", "true");
 const gtx = ground.getContext("2d"), GH = 60;
 const root = document.documentElement;
 // Oberkanten, auf denen sich Schnee sammelt: [Element, höchste Schneehöhe]
-const SURFACES = [[".plate", 30], [".macros", 16], [".row", 11], [".glass.block", 16], [".glass.stat", 14], [".result", 14], [".assist-card", 14], [".sheet", 18], [".tabbar", 12], [".fab-add", 12]];
+const SURFACES = [[".plate", 30], [".macros", 16], [".row", 11], [".glass.block", 16], [".glass.stat", 14], [".result", 14], [".assist-card", 14], [".sheet", 18]];
+// Auf der unteren Leiste liegt bewusst kein Schnee: so bleiben Knöpfe und Schrift immer lesbar
 const BIN = 4, WIPE = 40, MAX_SPECKS = 420;
 const piles = new Map(); // bleibt erhalten, auch wenn die Ansicht neu gezeichnet wird
+let dirty = true, painted = 0;
 let W = 0, H = 0, floor, specks = [], puffs = [], last = 0, due = 0;
 
 // weiche Höhenunterschiede statt Zacken
@@ -115,7 +117,7 @@ function frame(now) {
   ctx.fillStyle = white ? "#a9c4f5" : "#fff";
   ctx.globalAlpha = 0.42;
   for (const p of specks) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
-  for (const sf of list) paint(sf, color);
+  if (dirty || now - painted > 150) { for (const sf of list) paint(sf, color); dirty = false; painted = now; }
   gtx.globalAlpha = 0.96;
   pile(gtx, floor, 0, BIN, () => GH + 1, color);
 
@@ -152,7 +154,7 @@ export function wipe(x, y) {
   };
   for (const s of surfaces()) clear(s.bins, s.ox + s.x0, s.step, (i) => s.oy + s.base(i));
   clear(floor, 0, BIN, () => H);
-  if (hit) touched.snow = true;
+  if (hit) touched.snow = dirty = true;
   const before = specks.length;
   specks = specks.filter((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > WIPE ** 2);
   hit += before - specks.length;

@@ -18,8 +18,10 @@
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
-body { font: 16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; -webkit-user-select: none; user-select: none; }
+html { -webkit-text-size-adjust: 100%; background: #1b2d58; overscroll-behavior: none; }
+:root[data-theme="dark"] { background: #07080b; }
+:root[data-theme="white"] { background: #fff; }
+body { overscroll-behavior: none; font: 16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; -webkit-user-select: none; user-select: none; }
 input, textarea { -webkit-user-select: text; user-select: text; }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; transition: transform .35s var(--spring), opacity .2s; }
@@ -81,8 +83,8 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 .iconbtn.off { visibility: hidden; }
 .cols { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.stage { position: relative; height: 368px; touch-action: pan-y; transition: translate .5s var(--spring); }
-.plate { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(286px, 76vw); aspect-ratio: 1; border-radius: 50%; background: var(--glass); border: 1px solid var(--edge); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: inset 0 0 0 30px rgba(255,255,255,.08), inset 0 2px 1px var(--edge), 0 30px 50px -28px rgba(10,20,60,.55); }
+.stage { position: relative; height: 368px; touch-action: pan-y; transition: translate .5s var(--spring), opacity .3s; will-change: translate; }
+.plate { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(286px, 76vw); aspect-ratio: 1; border-radius: 50%; background: var(--glass); border: 1px solid var(--edge); box-shadow: inset 0 0 0 30px rgba(255,255,255,.08), inset 0 2px 1px var(--edge), 0 30px 50px -28px rgba(10,20,60,.55); }
 .ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke-width: 17; stroke-linecap: round; }
 .ring .track { stroke: rgba(125,145,195,.2); } .ring .bar { transition: stroke-dashoffset 1s var(--ease); }
 .plate-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -149,6 +151,8 @@ input:not([type="file"]), textarea { width: 100%; min-height: 50px; padding: 12p
 .dock { position: fixed; z-index: 20; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 10px; padding: 0 12px; }
 .tabbar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); width: min(270px, calc(100vw - 160px)); padding: 5px; border-radius: 99px; }
 .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; height: 54px; justify-content: center; font-size: 11px; font-weight: 600; }
+.tabbar.glass { background: var(--solid); -webkit-backdrop-filter: none; backdrop-filter: none; } /* iPhone: mit Unschärfe verschwanden Symbole und Schrift beim Ziehen */
+.dock { -webkit-transform: translateZ(0); transform: translateZ(0); }
 .tab-pill { position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 3); border-radius: 99px; background: var(--field); transition: translate .5s var(--spring); }
 .tabbar[data-i="1"] .tab-pill { translate: 100% 0; } .tabbar[data-i="2"] .tab-pill { translate: 200% 0; }
 .fab-add { width: 60px; height: 60px; border-radius: 50%; flex: none; display: grid; place-items: center; background: linear-gradient(135deg, #ffc247, #ff9a2e); color: #2b1600; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 12px 24px -10px #e06f00; }

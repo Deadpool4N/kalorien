@@ -240,24 +240,31 @@ const changeDay = guard(async (n) => {
   slide(els.view.querySelector(".cols"), n);
 });
 
+// Die Kalorien-Uhr folgt direkt dem Finger. Beginnt er auf Schnee, wird stattdessen gewischt (snow.js).
 function daySwipe(el) {
   let x0 = null, y0 = 0, t0 = 0, dx = 0, axis = "", peak = 0, rubbed = false;
+  const newer = () => day < key(new Date());
   el.addEventListener("pointerdown", (e) => { if (e.target.closest(".float")) return; x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; dx = 0; axis = ""; peak = 0; rubbed = false; });
   el.addEventListener("pointermove", (e) => {
     if (x0 === null) return;
     dx = e.clientX - x0; const dy = e.clientY - y0;
+    if (!axis && Math.hypot(dx, dy) > 6) { axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
+    if (axis !== "x") return;
     peak = Math.max(peak, Math.abs(dx));
-    if (peak - Math.abs(dx) > 30) rubbed = true; // hin und her = Schnee wegreiben
-    if (!axis && Math.hypot(dx, dy) > 8) { axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
-    // Bis 60 Pixel bewegt sich nichts, damit leichtes Wischen die Uhr nicht verwackelt
-    const pull = touched.snow || rubbed ? 0 : Math.sign(dx) * Math.max(0, Math.abs(dx) - 60);
-    if (axis === "x") { el.style.transition = pull ? "none" : ""; el.style.translate = pull ? `${pull * 0.6}px 0` : ""; }
+    if (peak - Math.abs(dx) > 30) rubbed = true; // hin und her = Schnee wegreiben, nicht blättern
+    if (rubbed) { el.style.transition = ""; el.style.translate = ""; el.style.opacity = ""; return; }
+    const pull = dx < 0 && !newer() ? dx * 0.25 : dx * 0.85; // in die Zukunft geht es nur gummiartig
+    el.style.transition = "none"; el.style.translate = `${pull}px 0`; el.style.opacity = String(1 - Math.min(0.45, Math.abs(pull) / 500));
   });
   const end = (e) => {
     if (x0 === null) return;
-    x0 = null; el.style.transition = ""; el.style.translate = "";
-    const fast = Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.4;
-    if (e.type === "pointerup" && axis === "x" && !rubbed && !touched.snow && Math.abs(dx) > 130 && fast) changeDay(dx > 0 ? -1 : 1);
+    x0 = null;
+    const flick = Math.abs(dx) > 25 && Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.35;
+    const n = dx > 0 ? -1 : 1;
+    if (e.type === "pointerup" && axis === "x" && !rubbed && (Math.abs(dx) > 70 || flick) && (n < 0 || newer())) {
+      el.style.transition = "translate .14s ease-in, opacity .14s ease-in"; el.style.translate = `${-n * 180}px 0`; el.style.opacity = "0";
+      setTimeout(() => changeDay(n), 130);
+    } else { el.style.transition = ""; el.style.translate = ""; el.style.opacity = ""; }
   };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }

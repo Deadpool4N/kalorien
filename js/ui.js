@@ -17,7 +17,7 @@ export function h(tag, props = {}, ...kids) {
 
 export const iconButton = (name, label, onclick, cls = "") => h("button", { type: "button", class: `iconbtn ${cls}`, "aria-label": label, onclick }, icon(name));
 
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SPRING = "cubic-bezier(.22,1.2,.36,1)";
 
 let openSheets = [];

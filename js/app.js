@@ -1,4 +1,4 @@
-import { h, iconButton, sheet, closeAllSheets, swipeRow, swipeX, playful, toast, countTo, pop, slide } from "./ui.js";
+import { h, iconButton, sheet, closeAllSheets, swipeRow, swipeX, reduced, playful, toast, countTo, pop, slide } from "./ui.js";
 import { touched } from "./snow.js";
 import { icon, logo } from "./icons.js";
 import { store, CLOUD, INVITE, checkCredentials, shrinkPhoto, USERNAME_RE, PASSWORD_MIN } from "./store.js";
@@ -115,7 +115,7 @@ function go(id) {
 
 async function load() {
   const seq = ++loadSeq, d = day;
-  const [g, list] = await Promise.all([store.getGoal(), store.list(shift(d, -6), d)]);
+  const [g, list] = await Promise.all([store.getGoal(), store.list(shift(d, -6), shift(d, 1))]);
   if (seq !== loadSeq) return;
   goal = g; week = list; entries = list.filter((e) => e.day === d);
 }
@@ -150,18 +150,38 @@ function ringSvg(share) {
   return svg;
 }
 
+function dial(total, ring) {
+  const left = goal - total;
+  const number = h("strong", { class: "num" });
+  const plate = h("div", { class: "plate" }, ring,
+    h("div", { class: "plate-center" }, number, h("span", { text: left >= 0 ? "kcal übrig" : "kcal über dem Ziel" }), h("small", { text: `${total.toLocaleString("de-DE")} von ${goal.toLocaleString("de-DE")}` })));
+  return { plate, number };
+}
+// Ring eines Nachbartags: steht sofort richtig, ohne Animation
+function ringStill(share) {
+  const keep = ringFrom;
+  ringFrom = Math.min(100, share * 100);
+  const svg = ringSvg(share);
+  ringFrom = keep;
+  return svg;
+}
+
 function todayView() {
   const total = sum(entries), left = goal - total, isToday = day === key(new Date());
-  const number = h("strong", { class: "num" }); number.dataset.v = lastTotal ? Math.abs(goal - lastTotal) : 0;
   const floats = h("div", { class: "floats" });
-  const plate = h("div", { class: "plate" }, ringSvg(total / goal),
-    h("div", { class: "plate-center" }, number, h("span", { text: left >= 0 ? "kcal übrig" : "kcal über dem Ziel" }), h("small", { text: `${total.toLocaleString("de-DE")} von ${goal.toLocaleString("de-DE")}` })));
-  const cap = document.createElement("template");
-  cap.innerHTML = `<svg class="snowcap" viewBox="0 0 240 240" aria-hidden="true"><path transform="translate(0 1) scale(1 .68)" d="M42 52C62 20 92 4 120 4s58 16 78 48c-4 8-12 7-15 0-2 8-3 19-10 19s-5-15-11-22c-7-6-12 3-21-2-6-4-9-9-17-7-6 2-5 17-12 17s-5-15-13-17c-9-2-13 8-21 7-5 0-7 1-9 8-2 9-4 14-9 13s-3-10-6-13c-3 4-10 6-12-3z"/></svg>`;
-  plate.append(cap.content.firstChild);
-  const stage = h("div", { class: "stage" }, floats, plate);
+  const { plate, number } = dial(total, ringSvg(total / goal));
+  number.dataset.v = lastTotal ? Math.abs(goal - lastTotal) : 0;
+  // Schieber: links der Tag davor, in der Mitte dieser, rechts der Tag danach
+  const side = (n) => {
+    const t = sum(week.filter((e) => e.day === shift(day, n)));
+    const d = dial(t, ringStill(t / goal));
+    d.number.textContent = Math.abs(goal - t).toLocaleString("de-DE");
+    return h("div", { class: `page side ${n < 0 ? "before" : "after"}`, "aria-hidden": "true" }, d.plate);
+  };
+  const pager = h("div", { class: "pager" }, side(-1), h("div", { class: "page" }, floats, plate), isToday ? null : side(1));
+  const stage = h("div", { class: "stage" }, pager);
   countTo(number, Math.abs(left)); lastTotal = total;
-  daySwipe(stage);
+  turnDay = daySwipe(stage, pager);
 
   const withPhoto = entries.filter((e) => e.photo || e.photoPath).slice(-6);
   const spots = [[2, 4], [76, 0], [80, 68], [0, 70], [40, -7], [39, 82]];
@@ -232,41 +252,69 @@ function entrySheet(e) {
   });
 }
 
-const changeDay = guard(async (n) => {
+let turnDay = null;
+const changeDay = (n) => turnDay?.(n);
+// Nach dem Schieben steht die Nachbar-Uhr schon richtig da: ohne Hochzählen und ohne zweite Animation neu zeichnen
+const commitDay = guard(async (n) => {
   const next = shift(day, n);
-  if (next > key(new Date())) return;
-  day = next; lastTotal = 0;
-  await load(); render();
-  slide(els.view.querySelector(".cols"), n);
+  day = next; entries = week.filter((e) => e.day === day);
+  lastTotal = sum(entries); ringFrom = Math.min(100, lastTotal / goal * 100);
+  render();
+  await load();
+  if (day === next && tab === "today") render();
 });
 
-// Die Kalorien-Uhr folgt direkt dem Finger. Beginnt er auf Schnee, wird stattdessen gewischt (snow.js).
-function daySwipe(el) {
-  let x0 = null, y0 = 0, t0 = 0, dx = 0, axis = "", peak = 0, rubbed = false;
+// Die Uhr klebt am Finger; beim Loslassen gleitet sie zum Nachbartag oder federt zurück.
+function daySwipe(el, pager) {
+  let x0 = null, y0 = 0, dx = 0, axis = "", samples = [], dir = 0, turns = 0, mark = 0, busy = false;
   const newer = () => day < key(new Date());
-  el.addEventListener("pointerdown", (e) => { if (e.target.closest(".float")) return; x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; dx = 0; axis = ""; peak = 0; rubbed = false; });
+  const step = () => el.offsetWidth + 28;
+  const move = (x, ms) => {
+    pager.style.transition = ms ? `transform ${ms}ms cubic-bezier(.22,.9,.28,1)` : "none";
+    pager.style.transform = x ? `translate3d(${x}px,0,0)` : "";
+  };
+  const rest = () => { pager.classList.remove("paging"); touched.swiping = false; };
+  el.style.setProperty("--step", `${innerWidth}px`);
+  requestAnimationFrame(() => el.style.setProperty("--step", `${step()}px`));
+  const turn = (n, ms = 340) => {
+    if (busy || (n > 0 && !newer())) return;
+    busy = true; pager.classList.add("paging"); touched.swiping = true;
+    pager.getBoundingClientRect();
+    move(-n * step(), reduced() ? 0 : ms);
+    setTimeout(() => { touched.swiping = false; commitDay(n); }, reduced() ? 0 : ms);
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (busy || e.target.closest(".float")) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; axis = ""; dir = 0; turns = 0; mark = e.clientX; samples = [[e.timeStamp, e.clientX]];
+  });
   el.addEventListener("pointermove", (e) => {
     if (x0 === null) return;
     dx = e.clientX - x0; const dy = e.clientY - y0;
-    if (!axis && Math.hypot(dx, dy) > 6) { axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
+    if (!axis && Math.hypot(dx, dy) > 6) {
+      axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (axis === "x") { el.setPointerCapture(e.pointerId); el.style.setProperty("--step", `${step()}px`); pager.classList.add("paging"); touched.swiping = true; }
+    }
     if (axis !== "x") return;
-    peak = Math.max(peak, Math.abs(dx));
-    if (peak - Math.abs(dx) > 30) rubbed = true; // hin und her = Schnee wegreiben, nicht blättern
-    if (rubbed) { el.style.transition = ""; el.style.translate = ""; el.style.opacity = ""; return; }
-    const pull = dx < 0 && !newer() ? dx * 0.25 : dx * 0.85; // in die Zukunft geht es nur gummiartig
-    el.style.transition = "none"; el.style.translate = `${pull}px 0`; el.style.opacity = String(1 - Math.min(0.45, Math.abs(pull) / 500));
+    if (Math.abs(e.clientX - mark) > 30) { const d = Math.sign(e.clientX - mark); if (dir && d !== dir) turns++; dir = d; mark = e.clientX; }
+    samples.push([e.timeStamp, e.clientX]);
+    while (samples.length > 2 && e.timeStamp - samples[0][0] > 90) samples.shift();
+    move(dx < 0 && !newer() ? dx * 0.25 : dx, 0); // in die Zukunft geht es nur gummiartig
   });
   const end = (e) => {
     if (x0 === null) return;
     x0 = null;
-    const flick = Math.abs(dx) > 25 && Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.35;
+    if (axis !== "x") return;
+    const [t, x] = samples[0];
+    const speed = (e.clientX - x) / Math.max(16, e.timeStamp - t); // Pixel je Millisekunde kurz vor dem Loslassen
     const n = dx > 0 ? -1 : 1;
-    if (e.type === "pointerup" && axis === "x" && !rubbed && (Math.abs(dx) > 70 || flick) && (n < 0 || newer())) {
-      el.style.transition = "translate .14s ease-in, opacity .14s ease-in"; el.style.translate = `${-n * 180}px 0`; el.style.opacity = "0";
-      setTimeout(() => changeDay(n), 130);
-    } else { el.style.transition = ""; el.style.translate = ""; el.style.opacity = ""; }
+    const go = e.type === "pointerup" && turns < 2 && (n < 0 || newer()) // mehrmals hin und her = reiben, nicht blättern
+      && (Math.abs(speed) > 0.3 ? Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > 20 : Math.abs(dx) > el.offsetWidth * 0.3);
+    if (go) { turn(n, Math.round(Math.min(360, Math.max(170, (step() - Math.abs(dx)) / Math.max(0.9, Math.abs(speed)))))); return; }
+    move(0, 320); touched.swiping = false;
+    setTimeout(() => { if (x0 === null && !busy) rest(); }, 330);
   };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  return turn;
 }
 
 /* ---------- Verlauf ---------- */

@@ -18,7 +18,7 @@ let W = 0, H = 0, floor, specks = [], puffs = [], last = 0, due = 0;
 // weiche Höhenunterschiede statt Zacken
 const noise = (i) => 0.82 + 0.12 * Math.sin(i * 0.29) + 0.06 * Math.sin(i * 0.83 + 2);
 // Wurde beim laufenden Fingerzug Schnee weggewischt? Dann wird nicht geblättert.
-export const touched = { snow: false };
+export const touched = { snow: false, swiping: false };
 
 function resize() {
   const d = Math.min(devicePixelRatio || 1, 2);
@@ -45,7 +45,7 @@ function surfaces() {
       const circle = rad > w / 2 - 2;
       const inset = circle ? rad * 0.1 : Math.min(rad * 0.12, 4);
       const width = w - inset * 2;
-      const key = `${selector}/${n}`;
+      const key = selector === ".plate" ? selector : `${selector}/${n}`; // die drei Uhren teilen sich ihren Schnee
       let bins = piles.get(key);
       const count = Math.max(3, Math.round(width / BIN) + 1);
       if (!bins || bins.length !== count) piles.set(key, (bins = Float32Array.from({ length: count }, (_, i) => Math.min(max, 9) * noise(i + n * 7))));
@@ -117,7 +117,8 @@ function frame(now) {
   ctx.fillStyle = white ? "#a9c4f5" : "#fff";
   ctx.globalAlpha = 0.42;
   for (const p of specks) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
-  if (dirty || now - painted > 150) { for (const sf of list) paint(sf, color); dirty = false; painted = now; }
+  const fresh = list.some((sf) => !caps.get(sf.el)?.isConnected);
+  if (fresh || (!touched.swiping && (dirty || now - painted > 150))) { for (const sf of list) paint(sf, color); dirty = false; painted = now; }
   gtx.globalAlpha = 0.96;
   pile(gtx, floor, 0, BIN, () => GH + 1, color);
 
@@ -190,7 +191,7 @@ export function startSnow() {
       if (Math.hypot(dx, dy) < 10) return;
       move = dy > dx ? "scroll" : "wipe";
     }
-    if (move !== "scroll") trail(t.clientX, t.clientY);
+    if (move !== "scroll" && !touched.swiping) trail(t.clientX, t.clientY);
   }, { passive: false, capture: true });
   addEventListener("mousemove", (e) => { if (e.buttons === 1) trail(e.clientX, e.clientY); }, { passive: true, capture: true });
   requestAnimationFrame(frame);

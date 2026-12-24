@@ -260,6 +260,8 @@ const commitDay = guard(async (n) => {
   day = next; entries = week.filter((e) => e.day === day);
   lastTotal = sum(entries); ringFrom = Math.min(100, lastTotal / goal * 100);
   render();
+  // Datum, Nährwerte und Mahlzeiten blenden weich um, die Uhr steht schon
+  if (!reduced()) els.view.querySelectorAll(".top > div, .macros b, .cols > .col + .col").forEach((x) => x.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420, easing: "ease-out" }));
   await load();
   if (day === next && tab === "today") render();
 });
@@ -270,13 +272,13 @@ function daySwipe(el, pager) {
   const newer = () => day < key(new Date());
   const step = () => el.offsetWidth + 28;
   const move = (x, ms) => {
-    pager.style.transition = ms ? `transform ${ms}ms cubic-bezier(.22,.9,.28,1)` : "none";
+    pager.style.transition = ms ? `transform ${ms}ms cubic-bezier(.32,.72,0,1)` : "none";
     pager.style.transform = x ? `translate3d(${x}px,0,0)` : "";
   };
   const rest = () => { pager.classList.remove("paging"); touched.swiping = false; };
   el.style.setProperty("--step", `${innerWidth}px`);
   requestAnimationFrame(() => el.style.setProperty("--step", `${step()}px`));
-  const turn = (n, ms = 340) => {
+  const turn = (n, ms = 600) => {
     if (busy || (n > 0 && !newer())) return;
     busy = true; pager.classList.add("paging"); touched.swiping = true;
     pager.getBoundingClientRect();
@@ -309,9 +311,10 @@ function daySwipe(el, pager) {
     const n = dx > 0 ? -1 : 1;
     const go = e.type === "pointerup" && turns < 2 && (n < 0 || newer()) // mehrmals hin und her = reiben, nicht blättern
       && (Math.abs(speed) > 0.3 ? Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > 20 : Math.abs(dx) > el.offsetWidth * 0.3);
-    if (go) { turn(n, Math.round(Math.min(360, Math.max(170, (step() - Math.abs(dx)) / Math.max(0.9, Math.abs(speed)))))); return; }
-    move(0, 320); touched.swiping = false;
-    setTimeout(() => { if (x0 === null && !busy) rest(); }, 330);
+    // Dauer so, dass die Uhr mit dem Tempo des Fingers weiterläuft (die Kurve startet mit 2,25-fachem Durchschnitt)
+    if (go) { turn(n, Math.round(Math.min(680, Math.max(460, 2.25 * (step() - Math.abs(dx)) / Math.max(0.1, Math.abs(speed)))))); return; }
+    move(0, 560); touched.swiping = false;
+    setTimeout(() => { if (x0 === null && !busy) rest(); }, 570);
   };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
   return turn;

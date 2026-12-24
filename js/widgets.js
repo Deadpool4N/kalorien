@@ -58,6 +58,9 @@ export function drawPreview(canvas, cfg, info) {
   }
 }
 
+const STORE_URL = "https://apps.apple.com/app/scriptable/id1405459188";
+const SEEN = "happen-scriptable";
+
 // info = { goal, eaten, meals }, extra = { cloud, url, key } (öffentliche Supabase-Angaben)
 export function widgetStudio(info, extra) {
   const cfg = load();
@@ -90,28 +93,49 @@ export function widgetStudio(info, extra) {
         const json = JSON.stringify({ always_run_in_app: false, icon: { color: "orange", glyph: "utensils" }, name: "Happen", script, share_sheet_inputs: [] });
         const file = new File([json], "Happen.scriptable", { type: "text/plain" });
         if (navigator.canShare?.({ files: [file] })) {
-          try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
+          try { await navigator.share({ files: [file] }); finish(); return; } catch (e) { if (e.name === "AbortError") return; }
         }
         const link = h("a", { href: URL.createObjectURL(file), download: file.name });
         document.body.append(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
         toast("Datei geladen: in „Dateien“ öffnen und mit Scriptable teilen");
+        finish();
       } catch { toast("Das Widget konnte nicht erstellt werden."); }
     };
+    // Ein Knopf für alles: beim ersten Mal in den App Store, danach das Widget an Scriptable übergeben.
+    // Eine Webseite kann nicht prüfen, ob Scriptable installiert ist, darum merkt sie sich den Schritt.
+    let stage = localStorage.getItem(SEEN) ? "give" : "store";
+    const main = h("button", { type: "button", class: "primary", onclick: () => {
+      if (stage === "give") return getFile();
+      window.open(STORE_URL, "_blank", "noopener");
+      localStorage.setItem(SEEN, "1"); stage = "give"; label();
+    } });
+    const hint = h("p", { class: "fine widget-hint", role: "status" });
+    const other = h("button", { type: "button", class: "secondary", onclick: () => {
+      if (stage === "store") localStorage.setItem(SEEN, "1"); else localStorage.removeItem(SEEN);
+      stage = stage === "store" ? "give" : "store"; label();
+    } });
+    function label() {
+      main.textContent = stage === "store" ? "Widget hinzufügen" : "Widget an Scriptable übergeben";
+      other.textContent = stage === "store" ? "Scriptable ist schon installiert" : "Scriptable fehlt noch";
+      hint.textContent = stage === "store" ? "Öffnet zuerst den App Store für die kostenlose App Scriptable." : "Lade Scriptable, komm hierher zurück, tippe auf den Knopf und wähle „Scriptable“.";
+    }
+    function finish() { hint.textContent = "Fast fertig: Home-Bildschirm lange drücken, „Scriptable“ als Widget hinzufügen und das Skript „Happen“ wählen."; }
+    label();
     const send = () => {
       const data = { day: info.day, goal: info.goal, eaten: info.eaten, meals: info.meals.slice(-8) };
       location.href = `scriptable:///run/Happen?data=${encodeURIComponent(JSON.stringify(data))}`;
     };
 
     body.append(canvas, chips(TYPES, "type", "Widget"), h("h3", { text: "Stil" }), chips(LOOKS, "style", "Stil"), designer,
-      h("a", { class: "secondary store-link", href: "https://apps.apple.com/app/scriptable/id1405459188", target: "_blank", rel: "noopener", text: "1. Scriptable im App Store laden" }),
-      h("button", { type: "button", class: "primary", text: "2. Widget holen", onclick: getFile }),
-      extra.cloud ? null : h("button", { type: "button", class: "secondary", text: "Heutige Zahlen ans Widget senden", onclick: send }),
+      h("h3", { text: "Anleitung" }),
       h("ol", { class: "steps" },
-        h("li", { text: "Scriptable laden (kostenlos, nur einmal nötig)." }),
-        h("li", { text: "Tippe oben auf „2. Widget holen“ und wähle im Teilen-Menü „Scriptable“." }),
+        h("li", { text: "Tippe unten auf „Widget hinzufügen“ und lade Scriptable (kostenlos, nur einmal nötig)." }),
+        h("li", { text: "Zurück in Happen: „Widget an Scriptable übergeben“ antippen und im Teilen-Menü „Scriptable“ wählen." }),
         h("li", { text: "Fehlt Scriptable dort: „In Dateien sichern“, dann die Datei in „Dateien“ antippen oder mit Scriptable teilen." }),
         h("li", { text: "Home-Bildschirm lange drücken, „Scriptable“ als Widget hinzufügen, Skript „Happen“ wählen. „When Interacting“ so lassen, wie es ist." })),
+      main, hint, other,
+      extra.cloud ? null : h("button", { type: "button", class: "secondary", text: "Heutige Zahlen ans Widget senden", onclick: send }),
       h("p", { class: "fine", text: "Mehrere Widgets: Trag im Widget unter „Parameter“ uhr, heute, tipp oder ki ein, dahinter wahlweise blau, dunkel, weiss, weihnachten, 2027, eigenes oder auto." }),
       h("p", { class: "fine", text: extra.cloud ? "Deine Widgets sind zuerst gesperrt. Tippe auf eins und melde dich einmal mit deinem Happen-Konto an." : "Ohne Online-Konto holt sich das Widget die Zahlen nicht selbst. Tippe nach dem Eintragen auf „Zahlen ans Widget senden“." }));
     update(); pop(canvas);

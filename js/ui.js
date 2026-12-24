@@ -80,14 +80,16 @@ function swallowClick(el) {
 
 // Seitlich wischen: dir = 1 (nach links gewischt, weiter) oder -1 (zurück)
 export function swipeX(el, onSwipe, ignore = "input, textarea", target = el) {
-  let x0 = null, y0 = 0, t0 = 0, dx = 0, axis = "";
+  let x0 = null, y0 = 0, t0 = 0, dx = 0, axis = "", peak = 0, rubbed = false;
   el.addEventListener("pointerdown", (e) => {
     if (e.target.closest(ignore)) return;
-    x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; dx = 0; axis = "";
+    x0 = e.clientX; y0 = e.clientY; t0 = e.timeStamp; dx = 0; axis = ""; peak = 0; rubbed = false;
   });
   el.addEventListener("pointermove", (e) => {
     if (x0 === null) return;
     dx = e.clientX - x0; const dy = e.clientY - y0;
+    peak = Math.max(peak, Math.abs(dx));
+    if (peak - Math.abs(dx) > 30) rubbed = true; // hin und her = Schnee wegreiben, nicht blättern
     if (!axis && Math.hypot(dx, dy) > 10) { axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? "x" : "y"; if (axis === "x") el.setPointerCapture(e.pointerId); }
     if (axis === "x") { target.style.transition = "none"; target.style.transform = `translateX(${dx * 0.4}px)`; }
   });
@@ -97,7 +99,7 @@ export function swipeX(el, onSwipe, ignore = "input, textarea", target = el) {
     if (axis !== "x") return;
     target.style.transition = "transform .45s cubic-bezier(.22,1.2,.36,1)"; target.style.transform = "";
     swallowClick(el);
-    if (e.type === "pointerup" && (Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - t0) > 0.5))) onSwipe(dx < 0 ? 1 : -1);
+    if (e.type === "pointerup" && !rubbed && (Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - t0) > 0.5))) onSwipe(dx < 0 ? 1 : -1);
   };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);

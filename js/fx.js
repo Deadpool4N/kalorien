@@ -1,4 +1,5 @@
 // Jahreszeit, Schnee und Feuerwerk.
+import { startSnow } from "./snow.js";
 const NEW_YEAR = new Date(2027, 0, 1, 0, 0, 0).getTime();   // Ortszeit des Geräts
 const COUNTDOWN_END = new Date(2027, 0, 1, 3, 0, 0).getTime();
 const PARTY_END = new Date(2027, 0, 2, 0, 0, 0).getTime();
@@ -133,4 +134,5 @@ export function startFx() {
   resize(); applyTheme(); apply();
   setInterval(apply, 500); // schaltet punktgenau um 0:00 um
   requestAnimationFrame(frame);
+  startSnow();
 }
